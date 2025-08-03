@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bienvenue - Générateur de Lettre de Motivation</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/babel-standalone@6.26.0/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display&family=Montserrat&family=Lora&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel">
+        const Welcome = () => {
+            return (
+                <div className="min-h-screen bg-gray-100 flex items-center justify-center py-10 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-3xl mx-auto text-center bg-white p-8 rounded-lg shadow-lg">
+                        <h1 className="text-3xl sm:text-4xl font-bold text-gray-800 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                            Bienvenue dans le Générateur de Lettre de Motivation
+                        </h1>
+                        <p className="text-lg text-gray-600 mb-8" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                            Créez des lettres de motivation professionnelles et personnalisées en quelques clics. Que ce soit pour un emploi, un stage ou une autre opportunité, notre outil vous aide à vous démarquer avec élégance et simplicité.
+                        </p>
+                        <a
+                            href="index.html"
+                            className="inline-block bg-indigo-600 text-white px-6 py-3 rounded-md text-lg font-medium transition duration-200 hover:bg-indigo-700"
+                        >
+                            Commencer
+                        </a>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<Welcome />, document.getElementById('root'));
+    </script>
+</body>
+</html>

@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur de Lettre de Contestation de Notes - EPL E.FRA.TO</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/babel-standalone@6.26.0/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@7.1.1/build/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display&family=Montserrat&family=Lora&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { jsPDF } = window.jspdf;
+
+        const App = () => {
+            const [formData, setFormData] = useState({
+                nom: '',
+                email: '',
+                telephone: '',
+                adresse: '',
+                destinataire: '',
+                etablissement: '',
+                adresseEtablissement: '',
+                matiere: '',
+                dateExamen: '',
+                noteObtenue: '',
+                motifContestation: '',
+                arguments: '',
+                demande: '',
+                theme: 'classique',
+                font: 'Playfair Display'
+            });
+            const [preview, setPreview] = useState('');
+            const [errors, setErrors] = useState({});
+            const [isFormValid, setIsFormValid] = useState(false);
+
+            const themes = {
+                classique: { bg: '#FFFFFF', text: '#000000', accent: '#2E4053' },
+                moderne: { bg: '#F8F9F9', text: '#1C2526', accent: '#3498DB' },
+                elegant: { bg: '#ECF0F1', text: '#17202A', accent: '#E74C3C' }
+            };
+
+            const quotes = [
+                "La justice commence par la défense de ses droits.",
+                "Chaque voix mérite d’être entendue avec respect.",
+                "La clarté dans l’expression mène à la compréhension.",
+                "Un dialogue constructif ouvre la voie au progrès.",
+                "Persévérer dans la quête de l’équité est une vertu."
+            ];
+
+            const getRandomQuote = () => quotes[Math.floor(Math.random() * quotes.length)];
+
+            const models = {
+                model1: {
+                    intro: 'Par la présente, je me permets de contester la note obtenue à l’examen de [MATIERE] du [DATE_EXAMEN], au sein de [ETABLISSEMENT].',
+                    body: 'J’ai obtenu une note de [NOTE_OBTENUE], ce qui me semble ne pas refléter justement mon travail pour les raisons suivantes : [MOTIF_CONTESTATION]. À l’appui de ma demande, je souhaite porter à votre attention [ARGUMENTS]. En conséquence, je sollicite [DEMANDE].',
+                    conclusion: 'Je vous remercie par avance pour l’attention que vous porterez à ma requête et reste à votre disposition pour toute information complémentaire ou pour consulter ma copie d’examen.'
+                },
+                model2: {
+                    intro: 'Je vous adresse cette lettre afin de contester la note attribuée à l’examen de [MATIERE], passé le [DATE_EXAMEN], au sein de [ETABLISSEMENT].',
+                    body: 'La note de [NOTE_OBTENUE] que j’ai reçue ne correspond pas, selon moi, à la qualité de ma prestation en raison de [MOTIF_CONTESTATION]. Pour étayer ma contestation, je vous soumets les arguments suivants : [ARGUMENTS]. Je vous prie donc de bien vouloir [DEMANDE].',
+                    conclusion: 'Dans l’attente de votre retour, je vous remercie pour votre compréhension et reste disponible pour un entretien ou une révision de ma copie.'
+                },
+                model3: {
+                    intro: 'C’est avec respect que je vous soumets une contestation concernant la note obtenue à l’examen de [MATIERE] du [DATE_EXAMEN], au sein de [ETABLISSEMENT].',
+                    body: 'La note de [NOTE_OBTENUE] attribuée me semble incohérente au regard de [MOTIF_CONTESTATION]. Je m’appuie sur les éléments suivants pour justifier ma demande : [ARGUMENTS]. Par conséquent, je vous demande de [DEMANDE].',
+                    conclusion: 'Je vous serais reconnaissant(e) de bien vouloir examiner ma requête et reste à votre disposition pour toute clarification ou consultation de ma copie.'
+                }
+            };
+
+            const sanitizeInput = (input) => {
+                if (typeof input !== 'string') return '';
+                return input
+                    .trim()
+                    .replace(/</g, '<')
+                    .replace(/>/g, '>')
+                    .replace(/"/g, '"')
+                    .replace(/'/g, '');
+            };
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData({ ...formData, [name]: value });
+                validateField(name, value);
+            };
+
+            const validateField = (name, value) => {
+                const newErrors = { ...errors };
+                switch (name) {
+                    case 'nom':
+                        if (!value) newErrors.nom = 'Le nom est requis.';
+                        else if (!/^[a-zA-Z\s]{1,100}$/.test(value)) newErrors.nom = 'Le nom ne peut contenir que des lettres et des espaces (max 100 caractères).';
+                        else delete newErrors.nom;
+                        break;
+                    case 'email':
+                        if (!value) newErrors.email = 'L’email est requis.';
+                        else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) newErrors.email = 'Adresse email invalide.';
+                        else delete newErrors.email;
+                        break;
+                    case 'telephone':
+                        if (value && !/^\+?\d{8,15}$/.test(value)) newErrors.telephone = 'Numéro de téléphone invalide (8-15 chiffres).';
+                        else delete newErrors.telephone;
+                        break;
+                    case 'destinataire':
+                        if (value && !/^[a-zA-Z\s]{1,100}$/.test(value)) newErrors.destinataire = 'Le destinataire ne peut contenir que des lettres et des espaces (max 100 caractères).';
+                        else delete newErrors.destinataire;
+                        break;
+                    case 'etablissement':
+                        if (!value) newErrors.etablissement = 'L’établissement est requis.';
+                        else if (!/^[a-zA-Z0-9\s]{1,100}$/.test(value)) newErrors.etablissement = 'L’établissement ne peut contenir que des lettres, chiffres et espaces (max 100 caractères).';
+                        else delete newErrors.etablissement;
+                        break;
+                    case 'matiere':
+                        if (!value) newErrors.matiere = 'La matière est requise.';
+                        else if (value.length > 100) newErrors.matiere = 'La matière ne peut pas dépasser 100 caractères.';
+                        else delete newErrors.matiere;
+                        break;
+                    case 'dateExamen':
+                        if (!value) newErrors.dateExamen = 'La date de l’examen est requise.';
+                        else if (value.length > 100) newErrors.dateExamen = 'La date ne peut pas dépasser 100 caractères.';
+                        else delete newErrors.dateExamen;
+                        break;
+                    case 'noteObtenue':
+                        if (!value) newErrors.noteObtenue = 'La note obtenue est requise.';
+                        else if (value.length > 50) newErrors.noteObtenue = 'La note ne peut pas dépasser 50 caractères.';
+                        else delete newErrors.noteObtenue;
+                        break;
+                    case 'motifContestation':
+                        if (!value) newErrors.motifContestation = 'Le motif de contestation est requis.';
+                        else if (value.length > 1000) newErrors.motifContestation = 'Le motif ne peut pas dépasser 1000 caractères.';
+                        else delete newErrors.motifContestation;
+                        break;
+                    case 'arguments':
+                        if (!value) newErrors.arguments = 'Les arguments sont requis.';
+                        else if (value.length > 1000) newErrors.arguments = 'Les arguments ne peuvent pas dépasser 1000 caractères.';
+                        else delete newErrors.arguments;
+                        break;
+                    case 'demande':
+                        if (!value) newErrors.demande = 'La demande est requise.';
+                        else if (value.length > 1000) newErrors.demande = 'La demande ne peut pas dépasser 1000 caractères.';
+                        else delete newErrors.demande;
+                        break;
+                    default:
+                        break;
+                }
+                setErrors(newErrors);
+                const requiredFields = ['nom', 'email', 'etablissement', 'matiere', 'dateExamen', 'noteObtenue', 'motifContestation', 'arguments', 'demande'];
+                setIsFormValid(Object.keys(newErrors).length === 0 && requiredFields.every(key => formData[key]));
+            };
+
+            const calculateCompletion = () => {
+                const requiredFields = ['nom', 'email', 'etablissement', 'matiere', 'dateExamen', 'noteObtenue', 'motifContestation', 'arguments', 'demande'];
+                const filledFields = requiredFields.filter(key => formData[key]).length;
+                return Math.round((filledFields / requiredFields.length) * 100);
+            };
+
+            const countWords = (text) => {
+                return text.split(/\s+/).filter(word => word.length > 0).length;
+            };
+
+            const resetForm = () => {
+                if (window.confirm('Voulez-vous réinitialiser le formulaire ? Toutes les données seront perdues.')) {
+                    setFormData({
+                        nom: '',
+                        email: '',
+                        telephone: '',
+                        adresse: '',
+                        destinataire: '',
+                        etablissement: '',
+                        adresseEtablissement: '',
+                        matiere: '',
+                        dateExamen: '',
+                        noteObtenue: '',
+                        motifContestation: '',
+                        arguments: '',
+                        demande: '',
+                        theme: 'classique',
+                        font: 'Playfair Display'
+                    });
+                    setErrors({});
+                    setPreview('');
+                    setIsFormValid(false);
+                }
+            };
+
+            const replacePlaceholders = (template, data) => {
+                return template
+                    .replace(/\[NOM\]/g, data.nom)
+                    .replace(/\[ETABLISSEMENT\]/g, data.etablissement)
+                    .replace(/\[MATIERE\]/g, data.matiere)
+                    .replace(/\[DATE_EXAMEN\]/g, data.dateExamen)
+                    .replace(/\[NOTE_OBTENUE\]/g, data.noteObtenue)
+                    .replace(/\[MOTIF_CONTESTATION\]/g, data.motifContestation)
+                    .replace(/\[ARGUMENTS\]/g, data.arguments)
+                    .replace(/\[DEMANDE\]/g, data.demande)
+                    .replace(/\[DESTINATAIRE\]/g, data.destinataire || 'Monsieur/Madame');
+            };
+
+            const generatePreview = () => {
+                if (!isFormValid) return;
+                const modelKeys = Object.keys(models);
+                const randomModelKey = modelKeys[Math.floor(Math.random() * modelKeys.length)];
+                const selectedModel = models[randomModelKey];
+                const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+                const lettre = `
+                    <div style="font-family: '${formData.font}', serif; background: ${themes[formData.theme].bg}; color: ${themes[formData.theme].text}; padding: 15px; border: 2px solid ${themes[formData.theme].accent}; max-width: 595px; margin: auto; font-size: 12pt;">
+                        <div style="background: ${themes[formData.theme].accent}; color: #FFFFFF; padding: 8px; text-align: center; margin-bottom: 15px;">
+                            <h1 style="font-size: 16pt; margin: 0;">Lettre de Contestation de Notes</h1>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <div>
+                                <h2 style="font-size: 14pt; font-weight: bold; margin-bottom: 6px;">${formData.nom.toUpperCase()}</h2>
+                                <p>${formData.email}</p>
+                                ${formData.telephone ? `<p>${formData.telephone}</p>` : ''}
+                                ${formData.adresse ? `<p>${formData.adresse}</p>` : ''}
+                            </div>
+                            <div style="text-align: right;">
+                                ${formData.destinataire ? `<p>${formData.destinataire}</p>` : ''}
+                                ${formData.etablissement ? `<p>${formData.etablissement}</p>` : ''}
+                                ${formData.adresseEtablissement ? `<p>${formData.adresseEtablissement}</p>` : ''}
+                                <p>Lomé, le ${date}</p>
+                            </div>
+                        </div>
+                        <hr style="border: 1px solid ${themes[formData.theme].accent}; margin: 12px 0;" />
+                        <h3 style="font-size: 13pt; color: ${themes[formData.theme].accent}; margin: 12px 0 8px; font-style: italic;">
+                            Objet : Contestation de la note en ${formData.matiere}
+                        </h3>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.intro, formData)}</p>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.body, formData)}</p>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.conclusion, formData)}</p>
+                        <hr style="border: 1px solid ${themes[formData.theme].accent}; margin: 12px 0;" />
+                        <div style="text-align: right;">
+                            <p style="margin-top: 15px;">Cordialement,</p>
+                            <p style="font-size: 16pt; margin-top: 6px; font-weight: bold;">${formData.nom}</p>
+                        </div>
+                    </div>
+                `;
+                setPreview(lettre);
+            };
+
+            const generatePDF = () => {
+                if (!isFormValid) return;
+                try {
+                    const doc = new jsPDF();
+                    const modelKeys = Object.keys(models);
+                    const selectedModel = models[modelKeys[0]];
+                    const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+                    const sanitizedFormData = {
+                        nom: sanitizeInput(formData.nom),
+                        email: sanitizeInput(formData.email),
+                        telephone: sanitizeInput(formData.telephone),
+                        adresse: sanitizeInput(formData.adresse),
+                        destinataire: sanitizeInput(formData.destinataire),
+                        etablissement: sanitizeInput(formData.etablissement),
+                        adresseEtablissement: sanitizeInput(formData.adresseEtablissement),
+                        matiere: sanitizeInput(formData.matiere),
+                        dateExamen: sanitizeInput(formData.dateExamen),
+                        noteObtenue: sanitizeInput(formData.noteObtenue),
+                        motifContestation: sanitizeInput(formData.motifContestation),
+                        arguments: sanitizeInput(formData.arguments),
+                        demande: sanitizeInput(formData.demande)
+                    };
+
+                    doc.setFont(formData.font === 'Playfair Display' ? 'times' : formData.font === 'Montserrat' ? 'helvetica' : 'times');
+                    doc.setFontSize(12);
+                    doc.setTextColor(themes[formData.theme].text);
+                    doc.setFillColor(themes[formData.theme].accent);
+                    doc.rect(10, 10, 190, 18, 'F');
+                    doc.setTextColor('#FFFFFF');
+                    doc.setFontSize(16);
+                    doc.text('Lettre de Contestation de Notes', 105, 20, { align: 'center' });
+                    doc.setDrawColor(themes[formData.theme].accent);
+                    doc.rect(10, 28, 190, 259, 'S');
+                    doc.setFontSize(14);
+                    doc.setTextColor(themes[formData.theme].text);
+                    doc.text(sanitizedFormData.nom.toUpperCase(), 15, 36);
+                    doc.setFontSize(12);
+                    let y = 42;
+                    doc.text(sanitizedFormData.email, 15, y);
+                    if (sanitizedFormData.telephone) {
+                        y += 6;
+                        doc.text(sanitizedFormData.telephone, 15, y);
+                    }
+                    if (sanitizedFormData.adresse) {
+                        y += 6;
+                        doc.text(sanitizedFormData.adresse, 15, y);
+                    }
+                    y = 36;
+                    if (sanitizedFormData.destinataire) {
+                        doc.text(sanitizedFormData.destinataire, 195, y, { align: 'right' });
+                        y += 6;
+                    }
+                    if (sanitizedFormData.etablissement) {
+                        doc.text(sanitizedFormData.etablissement, 195, y, { align: 'right' });
+                        y += 6;
+                    }
+                    if (sanitizedFormData.adresseEtablissement) {
+                        doc.text(sanitizedFormData.adresseEtablissement, 195, y, { align: 'right' });
+                        y += 6;
+                    }
+                    doc.text(`Lomé, le ${date}`, 195, y, { align: 'right' });
+                    doc.setDrawColor(themes[formData.theme].accent);
+                    doc.line(15, y + 8, 195, y + 8);
+                    doc.setFontSize(13);
+                    doc.setTextColor(themes[formData.theme].accent);
+                    y += 14;
+                    doc.text(`Objet : Contestation de la note en ${sanitizedFormData.matiere}`, 15, y);
+                    doc.setFontSize(12);
+                    doc.setTextColor(themes[formData.theme].text);
+                    y += 10;
+                    const introText = replacePlaceholders(selectedModel.intro, sanitizedFormData);
+                    doc.text(introText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(introText, 185).length * 4.5;
+                    y += 6;
+                    const bodyText = replacePlaceholders(selectedModel.body, sanitizedFormData);
+                    doc.text(bodyText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(bodyText, 185).length * 4.5;
+                    y += 6;
+                    const conclusionText = replacePlaceholders(selectedModel.conclusion, sanitizedFormData);
+                    doc.text(conclusionText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(conclusionText, 185).length * 4.5;
+                    doc.line(15, y + 8, 195, y + 8);
+                    y += 12;
+                    doc.text('Cordialement,', 195, y, { align: 'right' });
+                    doc.setFontSize(16);
+                    y += 8;
+                    doc.text(sanitizedFormData.nom, 195, y, { align: 'right' });
+                    doc.save(`lettre_contestation_${sanitizedFormData.nom}.pdf`);
+                } catch (err) {
+                    console.error("Erreur lors de la génération du PDF :", err);
+                    setErrors({ ...errors, pdf: `Erreur lors de la génération du PDF : ${err.message}` });
+                }
+            };
+
+            const generateDOCX = () => {
+                if (!isFormValid) return;
+                try {
+                    const { Document, Paragraph, TextRun, Packer } = docx;
+                    const modelKeys = Object.keys(models);
+                    const selectedModel = models[modelKeys[0]];
+                    const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+                    const sanitizedFormData = {
+                        nom: sanitizeInput(formData.nom),
+                        email: sanitizeInput(formData.email),
+                        telephone: sanitizeInput(formData.telephone),
+                        adresse: sanitizeInput(formData.adresse),
+                        destinataire: sanitizeInput(formData.destinataire),
+                        etablissement: sanitizeInput(formData.etablissement),
+                        adresseEtablissement: sanitizeInput(formData.adresseEtablissement),
+                        matiere: sanitizeInput(formData.matiere),
+                        dateExamen: sanitizeInput(formData.dateExamen),
+                        noteObtenue: sanitizeInput(formData.noteObtenue),
+                        motifContestation: sanitizeInput(formData.motifContestation),
+                        arguments: sanitizeInput(formData.arguments),
+                        demande: sanitizeInput(formData.demande)
+                    };
+
+                    const doc = new Document({
+                        sections: [{
+                            properties: {},
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: "Lettre de Contestation de Notes",
+                                            bold: true,
+                                            size: 28,
+                                            color: themes[formData.theme].accent
+                                        })
+                                    ],
+                                    alignment: "center"
+                                }),
+                                new Paragraph({ text: "", spacing: { after: 200 } }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({ text: sanitizedFormData.nom.toUpperCase(), bold: true, size: 24 }),
+                                        new TextRun({ text: `\n${sanitizedFormData.email}`, size: 20 }),
+                                        ...(sanitizedFormData.telephone ? [new TextRun({ text: `\n${sanitizedFormData.telephone}`, size: 20 })] : []),
+                                        ...(sanitizedFormData.adresse ? [new TextRun({ text: `\n${sanitizedFormData.adresse}`, size: 20 })] : [])
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        ...(sanitizedFormData.destinataire ? [new TextRun({ text: sanitizedFormData.destinataire, size: 20 })] : []),
+                                        ...(sanitizedFormData.etablissement ? [new TextRun({ text: `\n${sanitizedFormData.etablissement}`, size: 20 })] : []),
+                                        ...(sanitizedFormData.adresseEtablissement ? [new TextRun({ text: `\n${sanitizedFormData.adresseEtablissement}`, size: 20 })] : []),
+                                        new TextRun({ text: `\nLomé, le ${date}`, size: 20 })
+                                    ],
+                                    alignment: "right"
+                                }),
+                                new Paragraph({ text: "", spacing: { after: 200 } }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Objet : Contestation de la note en ${sanitizedFormData.matiere}`,
+                                            bold: true,
+                                            size: 22,
+                                            color: themes[formData.theme].accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ text: "", spacing: { after: 200 } }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(selectedModel.intro, sanitizedFormData), size: 20 })] }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(selectedModel.body, sanitizedFormData), size: 20 })] }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(selectedModel.conclusion, sanitizedFormData), size: 20 })] }),
+                                new Paragraph({ text: "", spacing: { after: 200 } }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({ text: "Cordialement,", size: 20 }),
+                                        new TextRun({ text: `\n${sanitizedFormData.nom}`, bold: true, size: 24 })
+                                    ],
+                                    alignment: "right"
+                                })
+                            ]
+                        }]
+                    });
+
+                    Packer.toBlob(doc).then(blob => {
+                        saveAs(blob, `lettre_contestation_${sanitizedFormData.nom}.docx`);
+                    });
+                } catch (err) {
+                    console.error("Erreur lors de la génération du DOCX :", err);
+                    setErrors({ ...errors, docx: `Erreur lors de la génération du DOCX : ${err.message}` });
+                }
+            };
+
+            const copyToClipboard = () => {
+                const lettreElement = document.createElement('textarea');
+                lettreElement.value = preview.replace(/<[^>]+>/g, '');
+                document.body.appendChild(lettreElement);
+                lettreElement.select();
+                document.execCommand('copy');
+                document.body.removeChild(lettreElement);
+                alert('La lettre a été copiée dans le presse-papiers.');
+            };
+
+            const printLetter = () => {
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(`
+                    <html>
+                        <head>
+                            <title>Impression de la Lettre</title>
+                            <style>
+                                body { font-family: '${formData.font}', serif; }
+                            </style>
+                        </head>
+                        <body>
+                            ${preview}
+                        </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                printWindow.print();
+            };
+
+            useEffect(() => {
+                Object.keys(formData).forEach(key => validateField(key, formData[key]));
+                if (isFormValid) generatePreview();
+            }, [formData, isFormValid]);
+
+            return (
+                <div className="min-h-screen bg-gray-100 py-10 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-6">Générateur de Lettre de Contestation de Notes</h1>
+                            {Object.values(errors).map((error, index) => (
+                                <p key={index} className="text-red-500 mb-2 text-sm">{error}</p>
+                            ))}
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Nom <span className="text-red-500">*</span></label>
+                                    <input type="text" name="nom" value={formData.nom} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Email <span className="text-red-500">*</span></label>
+                                    <input type="email" name="email" value={formData.email} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Téléphone</label>
+                                    <input type="text" name="telephone" value={formData.telephone} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Adresse</label>
+                                    <input type="text" name="adresse" value={formData.adresse} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Destinataire</label>
+                                    <input type="text" name="destinataire" value={formData.destinataire} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Ex. : M. Dupont" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Établissement <span className="text-red-500">*</span></label>
+                                    <input type="text" name="etablissement" value={formData.etablissement} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Adresse de l’établissement</label>
+                                    <input type="text" name="adresseEtablissement" value={formData.adresseEtablissement} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Matière <span className="text-red-500">*</span></label>
+                                    <input type="text" name="matiere" value={formData.matiere} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Ex. : Mathématiques" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Date de l’examen <span className="text-red-500">*</span></label>
+                                    <input type="text" name="dateExamen" value={formData.dateExamen} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Ex. : 15 juin 2025" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Note obtenue <span className="text-red-500">*</span></label>
+                                    <input type="text" name="noteObtenue" value={formData.noteObtenue} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Ex. : 8/20" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Motif de contestation <span className="text-red-500">*</span></label>
+                                    <textarea name="motifContestation" value={formData.motifContestation} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="Ex. : incohérence avec mes attentes ou mes performances habituelles"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Arguments <span className="text-red-500">*</span></label>
+                                    <textarea name="arguments" value={formData.arguments} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="Ex. : réponses conformes aux attentes, comparaison avec mes travaux précédents"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Demande <span className="text-red-500">*</span></label>
+                                    <textarea name="demande" value={formData.demande} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="Ex. : révision de ma copie ou explication détaillée"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Thème</label>
+                                    <select name="theme" value={formData.theme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                        <option value="classique">Classique</option>
+                                        <option value="moderne">Moderne</option>
+                                        <option value="elegant">Élégant</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Police</label>
+                                    <select name="font" value={formData.font} value={formData.font} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                        <option value="Playfair Display">Playfair Display</option>
+                                        <option value="Montserrat">Montserrat</option>
+                                        <option value="Lora">Lora</option>
+                                    </select>
+                                </div>
+                                <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                    <button onClick={generatePreview} disabled={!isFormValid} className={`bg-indigo-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'}`}>Prévisualiser</button>
+                                    <button onClick={generatePDF} disabled={!isFormValid} className={`bg-green-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-700'}`}>Télécharger PDF</button>
+                                    <button onClick={generateDOCX} disabled={!isFormValid} className={`bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}>Télécharger DOCX</button>
+                                </div>
+
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Aperçu</h2>
+                            <div className="flex flex-col gap-4">
+                                <div className="overflow-auto max-h-[60vh] bg-white border border-gray-200 rounded-lg p-4">
+                                    <div dangerouslySetInnerHTML={{ __html: preview }} />
+                                </div>
+                                <div className="bg-gray-50 p-4 rounded-lg shadow-inner" style={{ borderLeft: `4px solid ${themes[formData.theme].accent}`, maxWidth: '595px', margin: 'auto' }}>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Thème sélectionné : <span className="font-bold capitalize">{formData.theme}</span></p>
+                                    <div className="w-8 h-4 mb-2" style={{ backgroundColor: themes[formData.theme].accent }}></div>
+                                    <p className="text-sm text-gray-600 mb-4">Police sélectionnée : <span className="font-bold">{formData.font}</span></p>
+                                    <p className="text-sm mb-4" style={{ fontFamily: formData.font, fontSize: '14px' }}>Exemple de texte : Voici à quoi ressemble votre police.</p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Statistiques</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Nombre de mots : <span className="font-bold">{preview ? countWords(preview.replace(/<[^>]+>/g, '')) : 0}</span> (idéal : 150-250)</p>
+                                    <p className="text-sm text-gray-600 mb-4">Complétion du formulaire : <span className="font-bold">{calculateCompletion()}%</span></p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Citation du jour</h3>
+                                    <p className="text-sm italic text-gray-600 mb-4">"${getRandomQuote()}"</p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Conseils pour votre lettre</h3>
+                                    <ul className="text-sm text-gray-600 list-none pl-0 mb-4">
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Restez respectueux et professionnel dans le ton.
+                                        </li>
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Précisez clairement le motif de votre contestation.
+                                        </li>
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Fournissez des arguments concrets et factuels.
+                                        </li>
+                                        <li className="flex items-start">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Relisez pour éviter les fautes.
+                                        </li>
+                                    </ul>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Actions</h3>
+                                    <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                        <button onClick={copyToClipboard} className="bg-yellow-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1">Copier</button>
+                                        <button onClick={printLetter} className="bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1">Imprimer</button>
+                                        <button onClick={resetForm} className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200 sm:flex-1">Réinitialiser le formulaire</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conditions d'utilisation - Nexcore</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/babel-standalone@6.26.0/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Montserrat:wght@400;600;700&display=swap');
+
+        .fade-in {
+            animation: fadeIn 1s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .nav-link {
+            transition: color 0.2s ease;
+        }
+
+        .nav-link:hover {
+            color: #1e3a8a;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased bg-white">
+    <div id="root"></div>
+    <script type="text/babel">
+        const Terms = () => {
+            return (
+                <div className="min-h-screen flex flex-col">
+                    {/* Header */}
+                    <header className="bg-white border-b border-gray-100">
+                        <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+                            <h1 className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Nexcore Gen
+                            </h1>
+                            <nav className="space-x-6">
+                                <a href="index.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    Générateur
+                                </a>
+                                <a href="about.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    À propos
+                                </a>
+                                <a href="faq.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    FAQ
+                                </a>
+                                <a href="contact.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    Contact
+                                </a>
+                            </nav>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="flex-grow py-16 px-4 sm:px-6 lg:px-8">
+                        <div className="max-w-4xl mx-auto fade-in">
+                            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Conditions d'utilisation
+                            </h1>
+                            <p className="text-lg text-gray-600 mb-6" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                En utilisant la plateforme Nexcore Gen, vous acceptez les conditions d'utilisation suivantes. Veuillez les lire attentivement.
+                            </p>
+                            <h2 className="text-2xl font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                1. Utilisation du service
+                            </h2>
+                            <p className="text-gray-600 mb-6" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                Nexcore Gen est destiné à la création de lettres de motivation personnelles et professionnelles. Vous vous engagez à utiliser le service de manière légale et à ne pas soumettre de contenu inapproprié.
+                            </p>
+                            <h2 className="text-2xl font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                2. Propriété intellectuelle
+                            </h2>
+                            <p className="text-gray-600 mb-6" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                Tout le contenu généré par Nexcore Gen reste votre propriété. Cependant, les modèles et le design de la plateforme sont protégés par les droits d'auteur de Nexcore.
+                            </p>
+                            <h2 className="text-2xl font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                3. Limitation de responsabilité
+                            </h2>
+                            <p className="text-gray-600 mb-6" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                Nexcore Gen ne garantit pas que les lettres générées répondront à toutes vos attentes ou exigences spécifiques. Nous ne sommes pas responsables des résultats de vos candidatures.
+                            </p>
+                        </div>
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="bg-white border-t border-gray-100 py-6">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Nexcore Gen
+                                    </h3>
+                                    <p className="text-sm text-gray-600" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Votre partenaire pour des candidatures qui se démarquent. Créez des lettres de motivation d'excellence avec facilité.
+                                    </p>
+                                </div>
+                                <div className="text-center">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Liens utiles
+                                    </h3>
+                                    <ul className="space-y-2 text-sm" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        <li><a href="about.html" className="text-gray-600 hover:text-indigo-600">À propos</a></li>
+                                        <li><a href="faq.html" className="text-gray-600 hover:text-indigo-600">FAQ</a></li>
+                                        <li><a href="contact.html" className="text-gray-600 hover:text-indigo-600">Contact</a></li>
+                                    </ul>
+                                </div>
+                                <div className="text-center sm:text-right">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Support
+                                    </h3>
+                                    <ul className="space-y-2 text-sm" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        <li><a href="terms.html" className="text-gray-600 hover:text-indigo-600">Conditions d'utilisation</a></li>
+                                        <li><a href="privacy.html" className="text-gray-600 hover:text-indigo-600">Politique de confidentialité</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div className="mt-8 text-center text-sm text-gray-500" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                © {new Date().getFullYear()} Nexcore Gen. Tous droits réservés.
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<Terms />, document.getElementById('root'));
+    </script>
+</body>
+</html>

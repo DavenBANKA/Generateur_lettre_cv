@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur de Devis Estimatif - EPL E.FRA.TO</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@7.1.1/build/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto&family=Open+Sans&family=Merriweather&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel" data-presets="react">
+        const { useState, useEffect } = React;
+        const { createRoot } = ReactDOM;
+        const { jsPDF } = window.jspdf;
+
+        class ErrorBoundary extends React.Component {
+            state = { hasError: false, error: null };
+            static getDerivedStateFromError(error) {
+                return { hasError: true, error };
+            }
+            render() {
+                if (this.state.hasError) {
+                    return (
+                        <div className="p-4 bg-red-100 text-red-700 rounded">
+                            <h2>Une erreur est survenue :</h2>
+                            <pre>{this.state.error && this.state.error.toString()}</pre>
+                            <p>Veuillez vérifier les données saisies ou recharger la page.</p>
+                        </div>
+                    );
+                }
+                return this.props.children;
+            }
+        }
+
+        const App = () => {
+            const [formData, setFormData] = useState({
+                numero: '',
+                client: '',
+                redacteur: '',
+                dateEmission: '',
+                dateValidite: '',
+                titreProjet: '',
+                resumeProjet: '',
+                prestations: [
+                    { description: '', quantite: '', prixUnitaire: '', total: '' },
+                    { description: '', quantite: '', prixUnitaire: '', total: '' },
+                    { description: '', quantite: '', prixUnitaire: '', total: '' },
+                    { description: '', quantite: '', prixUnitaire: '', total: '' },
+                    { description: '', quantite: '', prixUnitaire: '', total: '' }
+                ],
+                tva: '20',
+                modalitesPaiement: '',
+                delaiLivraison: '',
+                conditionsGenerales: '',
+                nomEmetteur: '',
+                adresseEmetteur: '',
+                emailEmetteur: '',
+                telephoneEmetteur: '',
+                annexes: '',
+                theme: 'classique',
+                font: 'Roboto'
+            });
+            const [preview, setPreview] = useState('');
+            const [errors, setErrors] = useState({});
+            const [isFormValid, setIsFormValid] = useState(false);
+
+            const templates = {
+                classique: {
+                    bg: '#FFFFFF',
+                    text: '#000000',
+                    accent: '#2E4053',
+                    border: '2px solid',
+                    headerStyle: 'text-align: center; padding: 10px; background: #2E4053; color: #FFFFFF;'
+                },
+                moderne: {
+                    bg: '#F8F9F9',
+                    text: '#1C2526',
+                    accent: '#3498DB',
+                    border: '1px solid',
+                    headerStyle: 'padding: 10px; background: #3498DB; color: #FFFFFF; border-radius: 5px;'
+                },
+                minimaliste: {
+                    bg: '#FFFFFF',
+                    text: '#333333',
+                    accent: '#95A5A6',
+                    border: '1px solid',
+                    headerStyle: 'padding: 8px; background: #95A5A6; color: #FFFFFF; text-align: center; font-size: 10pt;'
+                }
+            };
+
+            const sanitizeInput = (input) => {
+                if (typeof input !== 'string') return '';
+                return input.trim().replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"').replace(/'/g, '');
+            };
+
+            const calculateTotals = () => {
+                const prestations = formData.prestations.map(p => ({
+                    ...p,
+                    total: (parseFloat(p.quantite) * parseFloat(p.prixUnitaire) || 0).toFixed(2)
+                }));
+                const sousTotal = prestations.reduce((sum, p) => sum + (parseFloat(p.total) || 0), 0).toFixed(2);
+                const tvaAmount = (sousTotal * (parseFloat(formData.tva) / 100) || 0).toFixed(2);
+                const totalGeneral = (parseFloat(sousTotal) + parseFloat(tvaAmount)).toFixed(2);
+                return { prestations, sousTotal, tvaAmount, totalGeneral };
+            };
+
+            const handleChange = (e, index = null) => {
+                const { name, value } = e.target;
+                if (index !== null) {
+                    const newPrestations = [...formData.prestations];
+                    newPrestations[index] = { ...newPrestations[index], [name]: value };
+                    if (name === 'quantite' || name === 'prixUnitaire') {
+                        const quantite = parseFloat(newPrestations[index].quantite) || 0;
+                        const prixUnitaire = parseFloat(newPrestations[index].prixUnitaire) || 0;
+                        newPrestations[index].total = (quantite * prixUnitaire).toFixed(2);
+                    }
+                    setFormData(prev => ({ ...prev, prestations: newPrestations }));
+                    validateField(`prestation${index}_${name}`, value);
+                } else {
+                    setFormData(prev => ({ ...prev, [name]: value }));
+                    validateField(name, value);
+                }
+            };
+
+            const validateField = (name, value) => {
+                const newErrors = { ...errors };
+                try {
+                    switch (name) {
+                        case 'numero':
+                        case 'client':
+                        case 'titreProjet':
+                            if (!value) newErrors[name] = 'Ce champ est requis.';
+                            else if (value.length > 100) newErrors[name] = 'Ne peut pas dépasser 100 caractères.';
+                            else delete newErrors[name];
+                            break;
+                        case 'redacteur':
+                        case 'dateEmission':
+                        case 'dateValidite':
+                        case 'resumeProjet':
+                        case 'modalitesPaiement':
+                        case 'delaiLivraison':
+                        case 'conditionsGenerales':
+                        case 'nomEmetteur':
+                        case 'adresseEmetteur':
+                        case 'emailEmetteur':
+                        case 'telephoneEmetteur':
+                        case 'annexes':
+                            if (value && value.length > 500) newErrors[name] = 'Ne peut pas dépasser 500 caractères.';
+                            else delete newErrors[name];
+                            break;
+                        case 'tva':
+                            if (value && (isNaN(value) || value < 0 || value > 100)) newErrors[name] = 'TVA doit être un pourcentage entre 0 et 100.';
+                            else delete newErrors[name];
+                            break;
+                        default:
+                            if (name.startsWith('prestation')) {
+                                const [, index, field] = name.split('_');
+                                if (field === 'description' && !value) newErrors[name] = 'La description est requise pour les prestations remplies.';
+                                else if (field === 'quantite' && value && (isNaN(value) || value <= 0)) newErrors[name] = 'Quantité doit être un nombre positif.';
+                                else if (field === 'prixUnitaire' && value && (isNaN(value) || value < 0)) newErrors[name] = 'Prix unitaire doit être un nombre positif.';
+                                else delete newErrors[name];
+                            }
+                            break;
+                    }
+                    setErrors(newErrors);
+                    const requiredFields = ['numero', 'client', 'titreProjet'];
+                    const hasValidPrestation = formData.prestations.some(p => p.description && p.quantite && p.prixUnitaire);
+                    setIsFormValid(Object.keys(newErrors).length === 0 && requiredFields.every(key => formData[key]) && hasValidPrestation);
+                } catch (err) {
+                    console.error(`Erreur dans validateField pour ${name}:`, err);
+                }
+            };
+
+            const generatePreview = () => {
+                if (!isFormValid) return;
+                try {
+                    const template = templates[formData.theme];
+                    const { prestations, sousTotal, tvaAmount, totalGeneral } = calculateTotals();
+                    const prestationsTable = prestations
+                        .filter(p => p.description && p.quantite && p.prixUnitaire)
+                        .map(p => `
+                            <tr>
+                                <td style="border: 1px solid ${template.text}; padding: 5px;">${p.description}</td>
+                                <td style="border: 1px solid ${template.text}; padding: 5px; text-align: center;">${p.quantite}</td>
+                                <td style="border: 1px solid ${template.text}; padding: 5px; text-align: right;">${p.prixUnitaire} €</td>
+                                <td style="border: 1px solid ${template.text}; padding: 5px; text-align: right;">${p.total} €</td>
+                            </tr>
+                        `).join('');
+                    const annexesSection = formData.annexes
+                        ? `<div style="margin-top: 15px;">
+                               <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">6. Annexes</h2>
+                               <p>${formData.annexes}</p>
+                           </div>`
+                        : '';
+                    const devis = `
+                        <div style="font-family: '${formData.font}', sans-serif; background: ${template.bg}; color: ${template.text}; padding: 20px; ${template.border}: ${template.accent}; max-width: 595px; margin: auto; font-size: 12pt;">
+                            <div style="${template.headerStyle}">
+                                <h1 style="font-size: 20pt; margin: 0;">Devis Estimatif</h1>
+                                <p style="font-size: 10pt;">N° ${formData.numero}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">1. Identification du devis</h2>
+                                <p><strong>Client :</strong> ${formData.client}</p>
+                                <p><strong>Rédacteur :</strong> ${formData.redacteur || '[Nom]'}</p>
+                                <p><strong>Date d’émission :</strong> ${formData.dateEmission || '[Date]'}</p>
+                                <p><strong>Date de validité :</strong> ${formData.dateValidite || '[Date]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">2. Description du projet</h2>
+                                <p><strong>Titre :</strong> ${formData.titreProjet}</p>
+                                <p><strong>Résumé :</strong> ${formData.resumeProjet || '[Aucun]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">3. Prestations</h2>
+                                <table style="width: 100%; border-collapse: collapse;">
+                                    <thead>
+                                        <tr style="background: ${template.accent}; color: #FFFFFF;">
+                                            <th style="border: 1px solid ${template.text}; padding: 5px;">Description</th>
+                                            <th style="border: 1px solid ${template.text}; padding: 5px;">Quantité</th>
+                                            <th style="border: 1px solid ${template.text}; padding: 5px;">Prix unitaire (€)</th>
+                                            <th style="border: 1px solid ${template.text}; padding: 5px;">Total (€)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${prestationsTable || '<tr><td colspan="4" style="text-align: center; padding: 5px;">Aucune prestation spécifiée</td></tr>'}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">4. Coût total</h2>
+                                <p><strong>Sous-total HT :</strong> ${sousTotal} €</p>
+                                <p><strong>TVA (${formData.tva}%):</strong> ${tvaAmount} €</p>
+                                <p><strong>Total TTC :</strong> ${totalGeneral} €</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">5. Conditions</h2>
+                                <p><strong>Modalités de paiement :</strong> ${formData.modalitesPaiement || '[Non défini]'}</p>
+                                <p><strong>Délai de livraison :</strong> ${formData.delaiLivraison || '[Non défini]'}</p>
+                                <p><strong>Conditions générales :</strong> ${formData.conditionsGenerales || '[Aucune]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">6. Informations de contact</h2>
+                                <p><strong>Nom :</strong> ${formData.nomEmetteur || '[Nom]'}</p>
+                                <p><strong>Adresse :</strong> ${formData.adresseEmetteur || '[Adresse]'}</p>
+                                <p><strong>Email :</strong> ${formData.emailEmetteur || '[Email]'}</p>
+                                <p><strong>Téléphone :</strong> ${formData.telephoneEmetteur || '[Téléphone]'}</p>
+                            </div>
+                            ${annexesSection}
+                        </div>
+                    `;
+                    setPreview(devis);
+                } catch (err) {
+                    console.error('Erreur dans generatePreview:', err);
+                    setErrors(prev => ({ ...prev, preview: `Erreur lors de la génération de l'aperçu : ${err.message}` }));
+                }
+            };
+
+            const generatePDF = () => {
+                if (!isFormValid) return;
+                try {
+                    const doc = new jsPDF();
+                    const template = templates[formData.theme];
+                    const { prestations, sousTotal, tvaAmount, totalGeneral } = calculateTotals();
+                    const sanitizedFormData = {
+                        numero: sanitizeInput(formData.numero),
+                        client: sanitizeInput(formData.client),
+                        redacteur: sanitizeInput(formData.redacteur),
+                        dateEmission: sanitizeInput(formData.dateEmission),
+                        dateValidite: sanitizeInput(formData.dateValidite),
+                        titreProjet: sanitizeInput(formData.titreProjet),
+                        resumeProjet: sanitizeInput(formData.resumeProjet),
+                        prestations: prestations.map(p => ({
+                            description: sanitizeInput(p.description),
+                            quantite: sanitizeInput(p.quantite),
+                            prixUnitaire: sanitizeInput(p.prixUnitaire),
+                            total: p.total
+                        })),
+                        tva: sanitizeInput(formData.tva),
+                        modalitesPaiement: sanitizeInput(formData.modalitesPaiement),
+                        delaiLivraison: sanitizeInput(formData.delaiLivraison),
+                        conditionsGenerales: sanitizeInput(formData.conditionsGenerales),
+                        nomEmetteur: sanitizeInput(formData.nomEmetteur),
+                        adresseEmetteur: sanitizeInput(formData.adresseEmetteur),
+                        emailEmetteur: sanitizeInput(formData.emailEmetteur),
+                        telephoneEmetteur: sanitizeInput(formData.telephoneEmetteur),
+                        annexes: sanitizeInput(formData.annexes)
+                    };
+
+                    doc.setFont(formData.font === 'Roboto' || formData.font === 'Open Sans' ? 'helvetica' : 'times');
+                    doc.setFontSize(16);
+                    doc.setTextColor(template.accent);
+                    doc.text('Devis Estimatif', 105, 20, { align: 'center' });
+                    doc.setFontSize(12);
+                    doc.text(`N° ${sanitizedFormData.numero}`, 105, 28, { align: 'center' });
+                    let y = 35;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('1. Identification du devis', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Client : ${sanitizedFormData.client}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Rédacteur : ${sanitizedFormData.redacteur || '[Nom]'}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Date d’émission : ${sanitizedFormData.dateEmission || '[Date]'}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Date de validité : ${sanitizedFormData.dateValidite || '[Date]'}`, 15, y, { maxWidth: 180 });
+                    y += 10;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('2. Description du projet', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Titre : ${sanitizedFormData.titreProjet}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Résumé : ${sanitizedFormData.resumeProjet || '[Aucun]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Résumé : ${sanitizedFormData.resumeProjet || '[Aucun]'}`, 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('3. Prestations', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text('Description', 15, y);
+                    doc.text('Quantité', 80, y);
+                    doc.text('Prix unitaire (€)', 110, y);
+                    doc.text('Total (€)', 160, y);
+                    y += 5;
+                    doc.line(15, y, 195, y);
+                    y += 5;
+                    sanitizedFormData.prestations.filter(p => p.description && p.quantite && p.prixUnitaire).forEach(p => {
+                        doc.text(p.description, 15, y, { maxWidth: 60 });
+                        doc.text(p.quantite, 80, y);
+                        doc.text(p.prixUnitaire, 110, y);
+                        doc.text(p.total, 160, y);
+                        y += doc.splitTextToSize(p.description, 60).length * 4;
+                    });
+                    if (!sanitizedFormData.prestations.some(p => p.description && p.quantite && p.prixUnitaire)) {
+                        doc.text('Aucune prestation spécifiée', 15, y, { maxWidth: 180 });
+                        y += 5;
+                    }
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('4. Coût total', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(` Sous-total HT : ${sousTotal} €`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`TVA (${sanitizedFormData.tva}%): ${tvaAmount} €`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Total TTC : ${totalGeneral} €`, 15, y, { maxWidth: 180 });
+                    y += 10;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('5. Conditions', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Modalités de paiement : ${sanitizedFormData.modalitesPaiement || '[Non défini]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Modalités de paiement : ${sanitizedFormData.modalitesPaiement || '[Non défini]'}`, 180).length * 4;
+                    doc.text(`Délai de livraison : ${sanitizedFormData.delaiLivraison || '[Non défini]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Délai de livraison : ${sanitizedFormData.delaiLivraison || '[Non défini]'}`, 180).length * 4;
+                    doc.text(`Conditions générales : ${sanitizedFormData.conditionsGenerales || '[Aucune]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Conditions générales : ${sanitizedFormData.conditionsGenerales || '[Aucune]'}`, 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('6. Informations de contact', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Nom : ${sanitizedFormData.nomEmetteur || '[Nom]'}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Adresse : ${sanitizedFormData.adresseEmetteur || '[Adresse]'}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Email : ${sanitizedFormData.emailEmetteur || '[Email]'}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Téléphone : ${sanitizedFormData.telephoneEmetteur || '[Téléphone]'}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+
+                    if (sanitizedFormData.annexes) {
+                        doc.setFontSize(12);
+                        doc.setTextColor(template.accent);
+                        doc.text('7. Annexes', 15, y);
+                        doc.line(15, y + 1, 60, y + 1);
+                        y += 5;
+                        doc.setFontSize(10);
+                        doc.setTextColor(template.text);
+                        doc.text(sanitizedFormData.annexes, 15, y, { maxWidth: 180 });
+                        y += doc.splitTextToSize(sanitizedFormData.annexes, 180).length * 4;
+                    }
+
+                    doc.save(`Devis_Estimatif_${sanitizedFormData.numero}.pdf`);
+                } catch (err) {
+                    console.error('Erreur dans generatePDF:', err);
+                    setErrors(prev => ({ ...prev, pdf: `Erreur lors de la génération du PDF : ${err.message}` }));
+                }
+            };
+
+            const generateDOCX = () => {
+                if (!isFormValid) return;
+                try {
+                    const { Document, Paragraph, TextRun, Packer, Table, TableRow, TableCell, WidthType } = window.docx;
+                    const template = templates[formData.theme];
+                    const { prestations, sousTotal, tvaAmount, totalGeneral } = calculateTotals();
+                    const sanitizedFormData = {
+                        numero: sanitizeInput(formData.numero),
+                        client: sanitizeInput(formData.client),
+                        redacteur: sanitizeInput(formData.redacteur),
+                        dateEmission: sanitizeInput(formData.dateEmission),
+                        dateValidite: sanitizeInput(formData.dateValidite),
+                        titreProjet: sanitizeInput(formData.titreProjet),
+                        resumeProjet: sanitizeInput(formData.resumeProjet),
+                        prestations: prestations.map(p => ({
+                            description: sanitizeInput(p.description),
+                            quantite: sanitizeInput(p.quantite),
+                            prixUnitaire: sanitizeInput(p.prixUnitaire),
+                            total: p.total
+                        })),
+                        tva: sanitizeInput(formData.tva),
+                        modalitesPaiement: sanitizeInput(formData.modalitesPaiement),
+                        delaiLivraison: sanitizeInput(formData.delaiLivraison),
+                        conditionsGenerales: sanitizeInput(formData.conditionsGenerales),
+                        nomEmetteur: sanitizeInput(formData.nomEmetteur),
+                        adresseEmetteur: sanitizeInput(formData.adresseEmetteur),
+                        emailEmetteur: sanitizeInput(formData.emailEmetteur),
+                        telephoneEmetteur: sanitizeInput(formData.telephoneEmetteur),
+                        annexes: sanitizeInput(formData.annexes)
+                    };
+
+                    const doc = new Document({
+                        sections: [{
+                            properties: {},
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Devis Estimatif',
+                                            bold: true,
+                                            size: 32,
+                                            color: template.accent
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `N° ${sanitizedFormData.numero}`,
+                                            size: 24
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '1. Identification du devis',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Client : ${sanitizedFormData.client}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Rédacteur : ${sanitizedFormData.redacteur || '[Nom]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Date d’émission : ${sanitizedFormData.dateEmission || '[Date]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Date de validité : ${sanitizedFormData.dateValidite || '[Date]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '2. Description du projet',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Titre : ${sanitizedFormData.titreProjet}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Résumé : ${sanitizedFormData.resumeProjet || '[Aucun]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '3. Prestations',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Table({
+                                    rows: [
+                                        new TableRow({
+                                            children: [
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: 'Description' })],
+                                                    width: { size: 50, type: WidthType.PERCENTAGE }
+                                                }),
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: 'Quantité', alignment: 'center' })],
+                                                    width: { size: 15, type: WidthType.PERCENTAGE }
+                                                }),
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: 'Prix unitaire (€)', alignment: 'right' })],
+                                                    width: { size: 20, type: WidthType.PERCENTAGE }
+                                                }),
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: 'Total (€)', alignment: 'right' })],
+                                                    width: { size: 15, type: WidthType.PERCENTAGE }
+                                                })
+                                            ]
+                                        }),
+                                        ...sanitizedFormData.prestations.filter(p => p.description && p.quantite && p.prixUnitaire).map(p => new TableRow({
+                                            children: [
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: p.description })]
+                                                }),
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: p.quantite, alignment: 'center' })]
+                                                }),
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: p.prixUnitaire, alignment: 'right' })]
+                                                }),
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: p.total, alignment: 'right' })]
+                                                })
+                                            ]
+                                        })),
+                                        ...(sanitizedFormData.prestations.every(p => !p.description || !p.quantite || !p.prixUnitaire) ? [new TableRow({
+                                            children: [
+                                                new TableCell({
+                                                    children: [new Paragraph({ text: 'Aucune prestation spécifiée', alignment: 'center' })],
+                                                    columnSpan: 4
+                                                })
+                                            ]
+                                        })] : [])
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '4. Coût total',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Sous-total HT : ${sousTotal} €`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `TVA (${sanitizedFormData.tva}%): ${tvaAmount} €`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Total TTC : ${totalGeneral} €`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '5. Conditions',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Modalités de paiement : ${sanitizedFormData.modalitesPaiement || '[Non défini]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Délai de livraison : ${sanitizedFormData.delaiLivraison || '[Non défini]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Conditions générales : ${sanitizedFormData.conditionsGenerales || '[Aucune]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '6. Informations de contact',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Nom : ${sanitizedFormData.nomEmetteur || '[Nom]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Adresse : ${sanitizedFormData.adresseEmetteur || '[Adresse]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Email : ${sanitizedFormData.emailEmetteur || '[Email]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Téléphone : ${sanitizedFormData.telephoneEmetteur || '[Téléphone]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                ...(sanitizedFormData.annexes ? [
+                                    new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                    new Paragraph({
+                                        children: [
+                                            new TextRun({
+                                                text: '7. Annexes',
+                                                bold: true,
+                                                size: 24,
+                                                color: template.accent
+                                            })
+                                        ]
+                                    }),
+                                    new Paragraph({
+                                        children: [
+                                            new TextRun({
+                                                text: sanitizedFormData.annexes,
+                                                size: 20
+                                            })
+                                        ]
+                                    })
+                                ] : [])
+                            ].filter(Boolean)
+                        }]
+                    });
+
+                    Packer.toBlob(doc).then(blob => {
+                        saveAs(blob, `Devis_Estimatif_${sanitizedFormData.numero}.docx`);
+                    });
+                } catch (err) {
+                    console.error('Erreur dans generateDOCX:', err);
+                    setErrors(prev => ({ ...prev, docx: `Erreur lors de la génération du DOCX : ${err.message}` }));
+                }
+            };
+
+            const resetForm = () => {
+                if (window.confirm('Voulez-vous réinitialiser le formulaire ? Toutes les données seront perdues.')) {
+                    setFormData({
+                        numero: '',
+                        client: '',
+                        redacteur: '',
+                        dateEmission: '',
+                        dateValidite: '',
+                        titreProjet: '',
+                        resumeProjet: '',
+                        prestations: [
+                            { description: '', quantite: '', prixUnitaire: '', total: '' },
+                            { description: '', quantite: '', prixUnitaire: '', total: '' },
+                            { description: '', quantite: '', prixUnitaire: '', total: '' },
+                            { description: '', quantite: '', prixUnitaire: '', total: '' },
+                            { description: '', quantite: '', prixUnitaire: '', total: '' }
+                        ],
+                        tva: '20',
+                        modalitesPaiement: '',
+                        delaiLivraison: '',
+                        conditionsGenerales: '',
+                        nomEmetteur: '',
+                        adresseEmetteur: '',
+                        emailEmetteur: '',
+                        telephoneEmetteur: '',
+                        annexes: '',
+                        theme: 'classique',
+                        font: 'Roboto'
+                    });
+                    setErrors({});
+                    setPreview('');
+                    setIsFormValid(false);
+                }
+            };
+
+            useEffect(() => {
+                try {
+                    Object.keys(formData).forEach(key => {
+                        if (key === 'prestations') {
+                            formData.prestations.forEach((p, i) => {
+                                validateField(`prestation${i}_description`, p.description);
+                                validateField(`prestation${i}_quantite`, p.quantite);
+                                validateField(`prestation${i}_prixUnitaire`, p.prixUnitaire);
+                            });
+                        } else {
+                            validateField(key, formData[key]);
+                        }
+                    });
+                    if (isFormValid) generatePreview();
+                } catch (err) {
+                    console.error('Erreur dans useEffect:', err);
+                }
+            }, [formData, isFormValid]);
+
+            return (
+                <div className="min-h-screen bg-gray-100 py-10 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-6">Générateur de Devis Estimatif</h1>
+                            {Object.values(errors).map((error, index) => (
+                                <p key={index} className="text-red-500 mb-2 text-sm">{error}</p>
+                            ))}
+                            <div className="space-y-6">
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Identification du devis</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Numéro du devis <span className="text-red-500">*</span></label>
+                                            <input type="text" name="numero" value={formData.numero} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. DEV-2025-001" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Client <span className="text-red-500">*</span></label>
+                                            <input type="text" name="client" value={formData.client} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Entreprise Dupont" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Rédacteur</label>
+                                            <input type="text" name="redacteur" value={formData.redacteur} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Jean Dupont" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Date d’émission</label>
+                                            <input type="text" name="dateEmission" value={formData.dateEmission} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 22/06/2025" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Date de validité</label>
+                                            <input type="text" name="dateValidite" value={formData.dateValidite} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 22/07/2025" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Description du projet</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Titre du projet <span className="text-red-500">*</span></label>
+                                            <input type="text" name="titreProjet" value={formData.titreProjet} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Développement site web" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Résumé du projet</label>
+                                            <textarea name="resumeProjet" value={formData.resumeProjet} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="Décrivez brièvement le projet"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Prestations</h2>
+                                    {formData.prestations.map((prestation, index) => (
+                                        <div key={index} className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-4">
+                                            <div className="sm:col-span-2">
+                                                <label className="block text-sm font-medium text-gray-700">Description {index + 1} {index === 0 && <span className="text-red-500">*</span>}</label>
+                                                <input type="text" name="description" value={prestation.description} onChange={(e) => handleChange(e, index)} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Développement front-end" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700">Quantité {index === 0 && <span className="text-red-500">*</span>}</label>
+                                                <input type="number" name="quantite" value={prestation.quantite} onChange={(e) => handleChange(e, index)} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 10" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700">Prix unitaire (€) {index === 0 && <span className="text-red-500">*</span>}</label>
+                                                <input type="number" name="prixUnitaire" value={prestation.prixUnitaire} onChange={(e) => handleChange(e, index)} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 500" />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Coût total</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">TVA (%)</label>
+                                            <input type="number" name="tva" value={formData.tva} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 20" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Conditions</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Modalités de paiement</label>
+                                            <input type="text" name="modalitesPaiement" value={formData.modalitesPaiement} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 30% à la signature" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Délai de livraison</label>
+                                            <input type="text" name="delaiLivraison" value={formData.delaiLivraison} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 3 mois" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Conditions générales</label>
+                                            <textarea name="conditionsGenerales" value={formData.conditionsGenerales} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="ex. Sujet à acceptation écrite"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Informations de contact</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Nom</label>
+                                            <input type="text" name="nomEmetteur" value={formData.nomEmetteur} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Société XYZ" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Adresse</label>
+                                            <input type="text" name="adresseEmetteur" value={formData.adresseEmetteur} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 123 Rue Principale" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Email</label>
+                                            <input type="text" name="emailEmetteur" value={formData.emailEmetteur} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. contact@xyz.fr" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Téléphone</label>
+                                            <input type="text" name="telephoneEmetteur" value={formData.telephoneEmetteur} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. +33 1 23 45 67 89" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Annexes</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Annexes</label>
+                                            <textarea name="annexes" value={formData.annexes} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="ex. Détails techniques, références"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Template</label>
+                                            <select name="theme" value={formData.theme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="classique">Classique</option>
+                                                <option value="moderne">Moderne</option>
+                                                <option value="minimaliste">Minimaliste</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Police</label>
+                                            <select name="font" value={formData.font} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="Roboto">Roboto</option>
+                                                <option value="Open Sans">Open Sans</option>
+                                                <option value="Merriweather">Merriweather</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                    <button onClick={generatePreview} disabled={!isFormValid} className={`bg-indigo-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'}`}>Prévisualiser</button>
+                                    <button onClick={generatePDF} disabled={!isFormValid} className={`bg-green-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-700'}`}>Télécharger PDF</button>
+                                    <button onClick={generateDOCX} disabled={!isFormValid} className={`bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}>Télécharger DOCX</button>
+                                </div>
+                                <button onClick={resetForm} className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200 w-full">Réinitialiser le formulaire</button>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Aperçu</h2>
+                            <div className="flex flex-col gap-4">
+                                <div className="overflow-auto max-h-[60vh] bg-white border border-gray-200 rounded-lg p-4">
+                                    <div dangerouslySetInnerHTML={{ __html: preview }} />
+                                </div>
+                                <div className="bg-gray-50 p-4 rounded-lg shadow-inner" style={{ borderLeft: `4px solid ${templates[formData.theme].accent}` }}>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Template sélectionné : <span className="font-bold capitalize">{formData.theme}</span></p>
+                                    <div className="w-8 h-4 mb-2" style={{ backgroundColor: templates[formData.theme].accent }}></div>
+                                    <p className="text-sm text-gray-600 mb-4">Police sélectionnée : <span className="font-bold">{formData.font}</span></p>
+                                    <p className="text-sm mb-4" style={{ fontFamily: formData.font, fontSize: '14px' }}>Exemple de texte : Voici à quoi ressemble votre police.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        try {
+            const rootElement = document.getElementById('root');
+            if (rootElement) {
+                const root = createRoot(rootElement);
+                root.render(
+                    <ErrorBoundary>
+                        <App />
+                    </ErrorBoundary>
+                );
+            } else {
+                console.error("L'élément root n'a pas été trouvé.");
+            }
+        } catch (err) {
+            console.error("Erreur lors du rendu de l'application :", err);
+        }
+    </script>
+</body>
+</html>

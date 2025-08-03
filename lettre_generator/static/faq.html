@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAQ - Nexcore</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/babel-standalone@6.26.0/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Montserrat:wght@400;600;700&display=swap');
+
+        .fade-in {
+            animation: fadeIn 1s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .nav-link {
+            transition: color 0.2s ease;
+        }
+
+        .nav-link:hover {
+            color: #1e3a8a;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased bg-white">
+    <div id="root"></div>
+    <script type="text/babel">
+        const FAQ = () => {
+            return (
+                <div className="min-h-screen flex flex-col">
+                    {/* Header */}
+                    <header className="bg-white border-b border-gray-100">
+                        <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+                            <h1 className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Nexcore Gen
+                            </h1>
+                            <nav className="space-x-6">
+                                <a href="index.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    Générateur
+                                </a>
+                                <a href="about.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    À propos
+                                </a>
+                                <a href="faq.html" className="text-indigo-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    FAQ
+                                </a>
+                                <a href="contact.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    Contact
+                                </a>
+                            </nav>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="flex-grow py-16 px-4 sm:px-6 lg:px-8">
+                        <div className="max-w-4xl mx-auto fade-in">
+                            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Questions Fréquentes
+                            </h1>
+                            <div className="space-y-6">
+                                <div>
+                                    <h2 className="text-xl font-semibold text-gray-900 mb-2" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Comment fonctionne le générateur de lettres ?
+                                    </h2>
+                                    <p className="text-gray-600" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Remplissez un formulaire avec vos informations personnelles, votre parcours et vos motivations. Choisissez un thème et une police, puis prévisualisez et téléchargez votre lettre en PDF.
+                                    </p>
+                                </div>
+                                <div>
+                                    <h2 className="text-xl font-semibold text-gray-900 mb-2" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Puis-je personnaliser ma lettre ?
+                                    </h2>
+                                    <p className="text-gray-600" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Oui, vous pouvez choisir parmi plusieurs thèmes (classique, moderne, élégant) et polices, et ajouter une motivation personnelle pour adapter la lettre à vos besoins.
+                                    </p>
+                                </div>
+                                <div>
+                                    <h2 className="text-xl font-semibold text-gray-900 mb-2" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Le service est-il gratuit ?
+                                    </h2>
+                                    <p className="text-gray-600" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Oui, Nexcore Gen propose une version gratuite avec toutes les fonctionnalités essentielles. Des options premium pourraient être ajoutées à l'avenir.
+                                    </p>
+                                </div>
+                                <div>
+                                    <h2 className="text-xl font-semibold text-gray-900 mb-2" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Comment puis-je contacter le support ?
+                                    </h2>
+                                    <p className="text-gray-600" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Rendez-vous sur notre page <a href="contact.html" className="text-indigo-600 hover:underline">Contact</a> pour nous envoyer un message.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="bg-white border-t border-gray-100 py-6">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Nexcore Gen
+                                    </h3>
+                                    <p className="text-sm text-gray-600" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Votre partenaire pour des candidatures qui se démarquent. Créez des lettres de motivation d'excellence avec facilité.
+                                    </p>
+                                </div>
+                                <div className="text-center">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Liens utiles
+                                    </h3>
+                                    <ul className="space-y-2 text-sm" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        <li><a href="about.html" className="text-gray-600 hover:text-indigo-600">À propos</a></li>
+                                        <li><a href="faq.html" className="text-gray-600 hover:text-indigo-600">FAQ</a></li>
+                                        <li><a href="contact.html" className="text-gray-600 hover:text-indigo-600">Contact</a></li>
+                                    </ul>
+                                </div>
+                                <div className="text-center sm:text-right">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Support
+                                    </h3>
+                                    <ul className="space-y-2 text-sm" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        <li><a href="terms.html" className="text-gray-600 hover:text-indigo-600">Conditions d'utilisation</a></li>
+                                        <li><a href="privacy.html" className="text-gray-600 hover:text-indigo-600">Politique de confidentialité</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div className="mt-8 text-center text-sm text-gray-500" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                © {new Date().getFullYear()} Nexcore Gen. Tous droits réservés.
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<FAQ />, document.getElementById('root'));
+    </script>
+</body>
+</html>

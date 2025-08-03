@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur de Contrat CDD - EPL E.FRA.TO</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@7.1.1/build/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto&family=Open+Sans&family=Merriweather&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel" data-presets="react">
+        const { useState, useEffect } = React;
+        const { createRoot } = ReactDOM;
+        const { jsPDF } = window.jspdf;
+
+        class ErrorBoundary extends React.Component {
+            state = { hasError: false, error: null };
+            static getDerivedStateFromError(error) {
+                return { hasError: true, error };
+            }
+            render() {
+                if (this.state.hasError) {
+                    return (
+                        <div className="p-4 bg-red-100 text-red-700 rounded">
+                            <h2>Une erreur est survenue :</h2>
+                            <pre>{this.state.error && this.state.error.toString()}</pre>
+                            <p>Veuillez vérifier les données saisies ou recharger la page.</p>
+                        </div>
+                    );
+                }
+                return this.props.children;
+            }
+        }
+
+        const App = () => {
+            const [formData, setFormData] = useState({
+                employeurNom: '',
+                employeurForme: '',
+                employeurSiret: '',
+                employeurAdresse: '',
+                employeurRepresentant: '',
+                salarieNom: '',
+                salariePrenom: '',
+                salarieNaissance: '',
+                salarieAdresse: '',
+                salarieSecu: '',
+                motif: '',
+                dateDebut: '',
+                dateFin: '',
+                dureeMinimale: '',
+                periodeEssai: '',
+                poste: '',
+                classification: '',
+                convention: '',
+                salaire: '',
+                primes: '',
+                heures: '',
+                horaires: '',
+                lieu: '',
+                signatureEmployeur: '',
+                signatureSalarie: '',
+                dateSignature: '',
+                lieuSignature: '',
+                theme: 'classique',
+                font: 'Roboto'
+            });
+            const [preview, setPreview] = useState('');
+            const [errors, setErrors] = useState({});
+            const [isFormValid, setIsFormValid] = useState(false);
+
+            const templates = {
+                classique: {
+                    bg: '#FFFFFF',
+                    text: '#000000',
+                    accent: '#2E4053',
+                    border: '2px solid',
+                    headerStyle: 'text-align: center; padding: 10px; background: #2E4053; color: #FFFFFF;'
+                },
+                moderne: {
+                    bg: '#F8F9F9',
+                    text: '#1C2526',
+                    accent: '#3498DB',
+                    border: '1px solid',
+                    headerStyle: 'padding: 10px; background: #3498DB; color: #FFFFFF; border-radius: 5px;'
+                },
+                minimaliste: {
+                    bg: '#FFFFFF',
+                    text: '#333333',
+                    accent: '#95A5A6',
+                    border: '1px solid',
+                    headerStyle: 'padding: 8px; background: #95A5A6; color: #FFFFFF; text-align: center; font-size: 10pt;'
+                }
+            };
+
+            const sanitizeInput = (input) => {
+                if (typeof input !== 'string') return '';
+                return input.trim().replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"').replace(/'/g, '');
+            };
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+                validateField(name, value);
+            };
+
+            const validateField = (name, value) => {
+                const newErrors = { ...errors };
+                try {
+                    switch (name) {
+                        case 'employeurNom':
+                        case 'salarieNom':
+                        case 'salariePrenom':
+                        case 'motif':
+                        case 'dateDebut':
+                        case 'poste':
+                        case 'salaire':
+                        case 'heures':
+                        case 'lieu':
+                            if (!value) newErrors[name] = 'Ce champ est requis.';
+                            else if (value.length > 200) newErrors[name] = 'Ne peut pas dépasser 200 caractères.';
+                            else delete newErrors[name];
+                            break;
+                        case 'employeurForme':
+                        case 'employeurSiret':
+                        case 'employeurAdresse':
+                        case 'employeurRepresentant':
+                        case 'salarieNaissance':
+                        case 'salarieAdresse':
+                        case 'salarieSecu':
+                        case 'periodeEssai':
+                        case 'classification':
+                        case 'convention':
+                        case 'primes':
+                        case 'horaires':
+                        case 'dateSignature':
+                        case 'lieuSignature':
+                        case 'signatureEmployeur':
+                        case 'signatureSalarie':
+                            if (value && value.length > 200) newErrors[name] = 'Ne peut pas dépasser 200 caractères.';
+                            else delete newErrors[name];
+                            break;
+                        case 'dateFin':
+                        case 'dureeMinimale':
+                            if (!formData.dateFin && !formData.dureeMinimale) newErrors.duree = 'Date de fin ou durée minimale requise.';
+                            else if (value && value.length > 200) newErrors[name] = 'Ne peut pas dépasser 200 caractères.';
+                            else {
+                                delete newErrors.duree;
+                                delete newErrors[name];
+                            }
+                            break;
+                        default:
+                            break;
+                    }
+                    setErrors(newErrors);
+                    const requiredFields = ['employeurNom', 'salarieNom', 'salariePrenom', 'motif', 'dateDebut', 'poste', 'salaire', 'heures', 'lieu'];
+                    setIsFormValid(
+                        Object.keys(newErrors).length === 0 &&
+                        requiredFields.every(key => formData[key]) &&
+                        (formData.dateFin || formData.dureeMinimale)
+                    );
+                } catch (err) {
+                    console.error(`Erreur dans validateField pour ${name}:`, err);
+                }
+            };
+
+            const generatePreview = () => {
+                if (!isFormValid) return;
+                try {
+                    const template = templates[formData.theme];
+                    const dateFinSection = formData.dateFin
+                        ? `Le présent contrat prend effet à compter du ${formData.dateDebut} et se termine le ${formData.dateFin}.`
+                        : `En cas de contrat à terme imprécis, la durée minimale est fixée à ${formData.dureeMinimale}, et le contrat se terminera à la fin du motif indiqué ci-dessus.`;
+                    const periodeEssaiSection = formData.periodeEssai
+                        ? `Le contrat comporte une période d’essai de ${formData.periodeEssai}, renouvelable une fois sous réserve d’accord écrit des deux parties.`
+                        : 'Aucune période d’essai n’est prévue.';
+                    const primesSection = formData.primes
+                        ? `Des primes ou avantages en nature peuvent être accordés : ${formData.primes}.`
+                        : 'Aucune prime ou avantage en nature n’est prévu.';
+                    const horairesSection = formData.horaires
+                        ? `Horaires : ${formData.horaires}.`
+                        : 'Horaires à définir selon les besoins de l’entreprise.';
+                    const cv = `
+                        <div style="font-family: '${formData.font}', sans-serif; background: ${template.bg}; color: ${template.text}; padding: 20px; ${template.border}: ${template.accent}; max-width: 595px; margin: auto; font-size: 12pt;">
+                            <div style="${template.headerStyle}">
+                                <h1 style="font-size: 20pt; margin: 0;">Contrat de travail à durée déterminée (CDD)</h1>
+                                <p style="font-size: 10pt;">Établi conformément aux articles L1242-12 et suivants du Code du travail</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">1. Entre les soussignés</h2>
+                                <p><strong>Employeur :</strong> ${formData.employeurNom}, ${formData.employeurForme || '[Forme juridique]'}, immatriculée au RCS sous le numéro ${formData.employeurSiret || '[SIRET]'}, siège social : ${formData.employeurAdresse || '[Adresse]'}, représentée par ${formData.employeurRepresentant || '[Nom et fonction]'}</p>
+                                <p><strong>Salarié :</strong> ${formData.salariePrenom} ${formData.salarieNom}, né(e) le ${formData.salarieNaissance || '[Date]'}, demeurant à ${formData.salarieAdresse || '[Adresse]'}, numéro de sécurité sociale : ${formData.salarieSecu || '[Numéro]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">2. Objet du contrat</h2>
+                                <p>Il est conclu un contrat de travail à durée déterminée pour le motif suivant : ${formData.motif}.</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">3. Durée du contrat</h2>
+                                <p>${dateFinSection}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">4. Période d’essai</h2>
+                                <p>${periodeEssaiSection}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">5. Fonctions et qualifications</h2>
+                                <p>Le salarié est engagé en qualité de ${formData.poste}, classification ${formData.classification || '[Niveau]'}. Convention collective : ${formData.convention || '[Nom]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">6. Rémunération</h2>
+                                <p>Rémunération brute mensuelle : ${formData.salaire} euros pour ${formData.heures} heures hebdomadaires.</p>
+                                <p>${primesSection}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">7. Temps et lieu de travail</h2>
+                                <p>Lieu de travail : ${formData.lieu}</p>
+                                <p>Temps de travail : ${formData.heures} heures par semaine.</p>
+                                <p>${horairesSection}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">8. Obligations des parties</h2>
+                                <p>Le salarié s’engage à exécuter ses fonctions avec diligence et à respecter les règles de l’entreprise, notamment en matière de confidentialité.</p>
+                                <p>L’employeur s’engage à fournir les moyens nécessaires à l’exécution des missions.</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">9. Rupture anticipée</h2>
+                                <p>Le contrat peut être rompu avant son terme dans les cas prévus par l’article L1243-1 du Code du travail.</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">10. Droit applicable</h2>
+                                <p>Le présent contrat est soumis au droit français et à la convention collective ${formData.convention || '[Nom]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">11. Signatures</h2>
+                                <p>Fait à ${formData.lieuSignature || '[Ville]'}, le ${formData.dateSignature || '[Date]'}</p>
+                                <div style="display: flex; justify-content: space-between; margin-top: 20px;">
+                                    <div>
+                                        <p><strong>Pour l’employeur</strong></p>
+                                        <p>Nom : ${formData.signatureEmployeur || '[Nom]'}</p>
+                                        <p>Signature : ____________________</p>
+                                    </div>
+                                    <div>
+                                        <p><strong>Pour le salarié</strong></p>
+                                        <p>Nom : ${formData.signatureSalarie || '[Nom]'}</p>
+                                        <p>Signature : ____________________</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    setPreview(cv);
+                } catch (err) {
+                    console.error('Erreur dans generatePreview:', err);
+                    setErrors(prev => ({ ...prev, preview: `Erreur lors de la génération de l'aperçu : ${err.message}` }));
+                }
+            };
+
+            const generatePDF = () => {
+                if (!isFormValid) return;
+                try {
+                    const doc = new jsPDF();
+                    const template = templates[formData.theme];
+                    const sanitizedFormData = {
+                        employeurNom: sanitizeInput(formData.employeurNom),
+                        employeurForme: sanitizeInput(formData.employeurForme),
+                        employeurSiret: sanitizeInput(formData.employeurSiret),
+                        employeurAdresse: sanitizeInput(formData.employeurAdresse),
+                        employeurRepresentant: sanitizeInput(formData.employeurRepresentant),
+                        salarieNom: sanitizeInput(formData.salarieNom),
+                        salariePrenom: sanitizeInput(formData.salariePrenom),
+                        salarieNaissance: sanitizeInput(formData.salarieNaissance),
+                        salarieAdresse: sanitizeInput(formData.salarieAdresse),
+                        salarieSecu: sanitizeInput(formData.salarieSecu),
+                        motif: sanitizeInput(formData.motif),
+                        dateDebut: sanitizeInput(formData.dateDebut),
+                        dateFin: sanitizeInput(formData.dateFin),
+                        dureeMinimale: sanitizeInput(formData.dureeMinimale),
+                        periodeEssai: sanitizeInput(formData.periodeEssai),
+                        poste: sanitizeInput(formData.poste),
+                        classification: sanitizeInput(formData.classification),
+                        convention: sanitizeInput(formData.convention),
+                        salaire: sanitizeInput(formData.salaire),
+                        primes: sanitizeInput(formData.primes),
+                        heures: sanitizeInput(formData.heures),
+                        horaires: sanitizeInput(formData.horaires),
+                        lieu: sanitizeInput(formData.lieu),
+                        signatureEmployeur: sanitizeInput(formData.signatureEmployeur),
+                        signatureSalarie: sanitizeInput(formData.signatureSalarie),
+                        dateSignature: sanitizeInput(formData.dateSignature),
+                        lieuSignature: sanitizeInput(formData.lieuSignature)
+                    };
+
+                    doc.setFont(formData.font === 'Roboto' || formData.font === 'Open Sans' ? 'helvetica' : 'times');
+                    doc.setFontSize(16);
+                    doc.setTextColor(template.accent);
+                    doc.text('Contrat de travail à durée déterminée (CDD)', 105, 20, { align: 'center' });
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text('Établi conformément aux articles L1242-12 et suivants du Code du travail', 105, 28, { align: 'center' });
+                    let y = 35;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('1. Entre les soussignés', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Employeur : ${sanitizedFormData.employeurNom}, ${sanitizedFormData.employeurForme || '[Forme juridique]'}, immatriculée au RCS sous le numéro ${sanitizedFormData.employeurSiret || '[SIRET]'}, siège social : ${sanitizedFormData.employeurAdresse || '[Adresse]'}, représentée par ${sanitizedFormData.employeurRepresentant || '[Nom et fonction]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Employeur : ${sanitizedFormData.employeurNom}, ${sanitizedFormData.employeurForme || '[Forme juridique]'}, immatriculée au RCS sous le numéro ${sanitizedFormData.employeurSiret || '[SIRET]'}, siège social : ${sanitizedFormData.employeurAdresse || '[Adresse]'}, représentée par ${sanitizedFormData.employeurRepresentant || '[Nom et fonction]'}`, 180).length * 4;
+                    doc.text(`Salarié : ${sanitizedFormData.salariePrenom} ${sanitizedFormData.salarieNom}, né(e) le ${sanitizedFormData.salarieNaissance || '[Date]'}, demeurant à ${sanitizedFormData.salarieAdresse || '[Adresse]'}, numéro de sécurité sociale : ${sanitizedFormData.salarieSecu || '[Numéro]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Salarié : ${sanitizedFormData.salariePrenom} ${sanitizedFormData.salarieNom}, né(e) le ${sanitizedFormData.salarieNaissance || '[Date]'}, demeurant à ${sanitizedFormData.salarieAdresse || '[Adresse]'}, numéro de sécurité sociale : ${sanitizedFormData.salarieSecu || '[Numéro]'}`, 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('2. Objet du contrat', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Il est conclu un contrat de travail à durée déterminée pour le motif suivant : ${sanitizedFormData.motif}.`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Il est conclu un contrat de travail à durée déterminée pour le motif suivant : ${sanitizedFormData.motif}.`, 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('3. Durée du contrat', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    const dateFinText = sanitizedFormData.dateFin
+                        ? `Le présent contrat prend effet à compter du ${sanitizedFormData.dateDebut} et se termine le ${sanitizedFormData.dateFin}.`
+                        : `En cas de contrat à terme imprécis, la durée minimale est fixée à ${sanitizedFormData.dureeMinimale}, et le contrat se terminera à la fin du motif indiqué ci-dessus.`;
+                    doc.text(dateFinText, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(dateFinText, 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('4. Période d’essai', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    const periodeEssaiText = sanitizedFormData.periodeEssai
+                        ? `Le contrat comporte une période d’essai de ${sanitizedFormData.periodeEssai}, renouvelable une fois sous réserve d’accord écrit des deux parties.`
+                        : 'Aucune période d’essai n’est prévue.';
+                    doc.text(periodeEssaiText, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(periodeEssaiText, 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('5. Fonctions et qualifications', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Le salarié est engagé en qualité de ${sanitizedFormData.poste}, classification ${sanitizedFormData.classification || '[Niveau]'}. Convention collective : ${sanitizedFormData.convention || '[Nom]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Le salarié est engagé en qualité de ${sanitizedFormData.poste}, classification ${sanitizedFormData.classification || '[Niveau]'}. Convention collective : ${sanitizedFormData.convention || '[Nom]'}`, 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('6. Rémunération', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Rémunération brute mensuelle : ${sanitizedFormData.salaire} euros pour ${sanitizedFormData.heures} heures hebdomadaires.`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Rémunération brute mensuelle : ${sanitizedFormData.salaire} euros pour ${sanitizedFormData.heures} heures hebdomadaires.`, 180).length * 4;
+                    const primesText = sanitizedFormData.primes
+                        ? `Des primes ou avantages en nature peuvent être accordés : ${sanitizedFormData.primes}.`
+                        : 'Aucune prime ou avantage en nature n’est prévu.';
+                    doc.text(primesText, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(primesText, 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('7. Temps et lieu de travail', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Lieu de travail : ${sanitizedFormData.lieu}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Lieu de travail : ${sanitizedFormData.lieu}`, 180).length * 4;
+                    doc.text(`Temps de travail : ${sanitizedFormData.heures} heures par semaine.`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Temps de travail : ${sanitizedFormData.heures} heures par semaine.`, 180).length * 4;
+                    const horairesText = sanitizedFormData.horaires
+                        ? `Horaires : ${sanitizedFormData.horaires}.`
+                        : 'Horaires à définir selon les besoins de l’entreprise.';
+                    doc.text(horairesText, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(horairesText, 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('8. Obligations des parties', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text('Le salarié s’engage à exécuter ses fonctions avec diligence et à respecter les règles de l’entreprise, notamment en matière de confidentialité.', 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize('Le salarié s’engage à exécuter ses fonctions avec diligence et à respecter les règles de l’entreprise, notamment en matière de confidentialité.', 180).length * 4;
+                    doc.text('L’employeur s’engage à fournir les moyens nécessaires à l’exécution des missions.', 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize('L’employeur s’engage à fournir les moyens nécessaires à l’exécution des missions.', 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('9. Rupture anticipée', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text('Le contrat peut être rompu avant son terme dans les cas prévus par l’article L1243-1 du Code du travail.', 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize('Le contrat peut être rompu avant son terme dans les cas prévus par l’article L1243-1 du Code du travail.', 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('10. Droit applicable', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Le présent contrat est soumis au droit français et à la convention collective ${sanitizedFormData.convention || '[Nom]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Le présent contrat est soumis au droit français et à la convention collective ${sanitizedFormData.convention || '[Nom]'}`, 180).length * 4;
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('11. Signatures', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Fait à ${sanitizedFormData.lieuSignature || '[Ville]'}, le ${sanitizedFormData.dateSignature || '[Date]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Fait à ${sanitizedFormData.lieuSignature || '[Ville]'}, le ${sanitizedFormData.dateSignature || '[Date]'}`, 180).length * 4;
+                    y += 5;
+                    doc.text('Pour l’employeur', 15, y);
+                    doc.text('Pour le salarié', 105, y);
+                    y += 5;
+                    doc.text(`Nom : ${sanitizedFormData.signatureEmployeur || '[Nom]'}`, 15, y);
+                    doc.text(`Nom : ${sanitizedFormData.signatureSalarie || '[Nom]'}`, 105, y);
+                    y += 5;
+                    doc.text('Signature : ____________________', 15, y);
+                    doc.text('Signature : ____________________', 105, y);
+
+                    doc.save(`Contrat_CDD_${sanitizedFormData.salarieNom}.pdf`);
+                } catch (err) {
+                    console.error('Erreur dans generatePDF:', err);
+                    setErrors(prev => ({ ...prev, pdf: `Erreur lors de la génération du PDF : ${err.message}` }));
+                }
+            };
+
+            const generateDOCX = () => {
+                if (!isFormValid) return;
+                try {
+                    const { Document, Paragraph, TextRun, Packer } = window.docx;
+                    const template = templates[formData.theme];
+                    const sanitizedFormData = {
+                        employeurNom: sanitizeInput(formData.employeurNom),
+                        employeurForme: sanitizeInput(formData.employeurForme),
+                        employeurSiret: sanitizeInput(formData.employeurSiret),
+                        employeurAdresse: sanitizeInput(formData.employeurAdresse),
+                        employeurRepresentant: sanitizeInput(formData.employeurRepresentant),
+                        salarieNom: sanitizeInput(formData.salarieNom),
+                        salariePrenom: sanitizeInput(formData.salariePrenom),
+                        salarieNaissance: sanitizeInput(formData.salarieNaissance),
+                        salarieAdresse: sanitizeInput(formData.salarieAdresse),
+                        salarieSecu: sanitizeInput(formData.salarieSecu),
+                        motif: sanitizeInput(formData.motif),
+                        dateDebut: sanitizeInput(formData.dateDebut),
+                        dateFin: sanitizeInput(formData.dateFin),
+                        dureeMinimale: sanitizeInput(formData.dureeMinimale),
+                        periodeEssai: sanitizeInput(formData.periodeEssai),
+                        poste: sanitizeInput(formData.poste),
+                        classification: sanitizeInput(formData.classification),
+                        convention: sanitizeInput(formData.convention),
+                        salaire: sanitizeInput(formData.salaire),
+                        primes: sanitizeInput(formData.primes),
+                        heures: sanitizeInput(formData.heures),
+                        horaires: sanitizeInput(formData.horaires),
+                        lieu: sanitizeInput(formData.lieu),
+                        signatureEmployeur: sanitizeInput(formData.signatureEmployeur),
+                        signatureSalarie: sanitizeInput(formData.signatureSalarie),
+                        dateSignature: sanitizeInput(formData.dateSignature),
+                        lieuSignature: sanitizeInput(formData.lieuSignature)
+                    };
+
+                    const doc = new Document({
+                        sections: [{
+                            properties: {},
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Contrat de travail à durée déterminée (CDD)',
+                                            bold: true,
+                                            size: 32,
+                                            color: template.accent
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Établi conformément aux articles L1242-12 et suivants du Code du travail',
+                                            size: 20
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '1. Entre les soussignés',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Employeur : ${sanitizedFormData.employeurNom}, ${sanitizedFormData.employeurForme || '[Forme juridique]'}, immatriculée au RCS sous le numéro ${sanitizedFormData.employeurSiret || '[SIRET]'}, siège social : ${sanitizedFormData.employeurAdresse || '[Adresse]'}, représentée par ${sanitizedFormData.employeurRepresentant || '[Nom et fonction]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Salarié : ${sanitizedFormData.salariePrenom} ${sanitizedFormData.salarieNom}, né(e) le ${sanitizedFormData.salarieNaissance || '[Date]'}, demeurant à ${sanitizedFormData.salarieAdresse || '[Adresse]'}, numéro de sécurité sociale : ${sanitizedFormData.salarieSecu || '[Numéro]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '2. Objet du contrat',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Il est conclu un contrat de travail à durée déterminée pour le motif suivant : ${sanitizedFormData.motif}.`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '3. Durée du contrat',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.dateFin
+                                                ? `Le présent contrat prend effet à compter du ${sanitizedFormData.dateDebut} et se termine le ${sanitizedFormData.dateFin}.`
+                                                : `En cas de contrat à terme imprécis, la durée minimale est fixée à ${sanitizedFormData.dureeMinimale}, et le contrat se terminera à la fin du motif indiqué ci-dessus.`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '4. Période d’essai',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.periodeEssai
+                                                ? `Le contrat comporte une période d’essai de ${sanitizedFormData.periodeEssai}, renouvelable une fois sous réserve d’accord écrit des deux parties.`
+                                                : 'Aucune période d’essai n’est prévue.',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '5. Fonctions et qualifications',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Le salarié est engagé en qualité de ${sanitizedFormData.poste}, classification ${sanitizedFormData.classification || '[Niveau]'}. Convention collective : ${sanitizedFormData.convention || '[Nom]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '6. Rémunération',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Rémunération brute mensuelle : ${sanitizedFormData.salaire} euros pour ${sanitizedFormData.heures} heures hebdomadaires.`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.primes
+                                                ? `Des primes ou avantages en nature peuvent être accordés : ${sanitizedFormData.primes}.`
+                                                : 'Aucune prime ou avantage en nature n’est prévu.',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '7. Temps et lieu de travail',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Lieu de travail : ${sanitizedFormData.lieu}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Temps de travail : ${sanitizedFormData.heures} heures par semaine.`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.horaires
+                                                ? `Horaires : ${sanitizedFormData.horaires}.`
+                                                : 'Horaires à définir selon les besoins de l’entreprise.',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '8. Obligations des parties',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Le salarié s’engage à exécuter ses fonctions avec diligence et à respecter les règles de l’entreprise, notamment en matière de confidentialité.',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'L’employeur s’engage à fournir les moyens nécessaires à l’exécution des missions.',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '9. Rupture anticipée',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Le contrat peut être rompu avant son terme dans les cas prévus par l’article L1243-1 du Code du travail.',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '10. Droit applicable',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Le présent contrat est soumis au droit français et à la convention collective ${sanitizedFormData.convention || '[Nom]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '11. Signatures',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Fait à ${sanitizedFormData.lieuSignature || '[Ville]'}, le ${sanitizedFormData.dateSignature || '[Date]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Pour l’employeur',
+                                            bold: true,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Nom : ${sanitizedFormData.signatureEmployeur || '[Nom]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Signature : ____________________',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Pour le salarié',
+                                            bold: true,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Nom : ${sanitizedFormData.signatureSalarie || '[Nom]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Signature : ____________________',
+                                            size: 20
+                                        })
+                                    ]
+                                })
+                            ].filter(Boolean)
+                        }]
+                    });
+
+                    Packer.toBlob(doc).then(blob => {
+                        saveAs(blob, `Contrat_CDD_${sanitizedFormData.salarieNom}.docx`);
+                    });
+                } catch (err) {
+                    console.error('Erreur dans generateDOCX:', err);
+                    setErrors(prev => ({ ...prev, docx: `Erreur lors de la génération du DOCX : ${err.message}` }));
+                }
+            };
+
+            const resetForm = () => {
+                if (window.confirm('Voulez-vous réinitialiser le formulaire ? Toutes les données seront perdues.')) {
+                    setFormData({
+                        employeurNom: '',
+                        employeurForme: '',
+                        employeurSiret: '',
+                        employeurAdresse: '',
+                        employeurRepresentant: '',
+                        salarieNom: '',
+                        salariePrenom: '',
+                        salarieNaissance: '',
+                        salarieAdresse: '',
+                        salarieSecu: '',
+                        motif: '',
+                        dateDebut: '',
+                        dateFin: '',
+                        dureeMinimale: '',
+                        periodeEssai: '',
+                        poste: '',
+                        classification: '',
+                        convention: '',
+                        salaire: '',
+                        primes: '',
+                        heures: '',
+                        horaires: '',
+                        lieu: '',
+                        signatureEmployeur: '',
+                        signatureSalarie: '',
+                        dateSignature: '',
+                        lieuSignature: '',
+                        theme: 'classique',
+                        font: 'Roboto'
+                    });
+                    setErrors({});
+                    setPreview('');
+                    setIsFormValid(false);
+                }
+            };
+
+            useEffect(() => {
+                try {
+                    Object.keys(formData).forEach(key => validateField(key, formData[key]));
+                    if (isFormValid) generatePreview();
+                } catch (err) {
+                    console.error('Erreur dans useEffect:', err);
+                }
+            }, [formData, isFormValid]);
+
+            return (
+                <div className="min-h-screen bg-gray-100 py-10 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-6">Générateur de Contrat CDD</h1>
+                            {Object.values(errors).map((error, index) => (
+                                <p key={index} className="text-red-500 mb-2 text-sm">{error}</p>
+                            ))}
+                            <div className="space-y-6">
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Informations de l’employeur</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Nom de l’entreprise <span className="text-red-500">*</span></label>
+                                            <input type="text" name="employeurNom" value={formData.employeurNom} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Forme juridique</label>
+                                            <input type="text" name="employeurForme" value={formData.employeurForme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. SARL" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">SIRET</label>
+                                            <input type="text" name="employeurSiret" value={formData.employeurSiret} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Adresse</label>
+                                            <input type="text" name="employeurAdresse" value={formData.employeurAdresse} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700">Représentant</label>
+                                            <input type="text" name="employeurRepresentant" value={formData.employeurRepresentant} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. M. Dupont, Gérant" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Informations du salarié</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Nom <span className="text-red-500">*</span></label>
+                                            <input type="text" name="salarieNom" value={formData.salarieNom} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Prénom <span className="text-red-500">*</span></label>
+                                            <input type="text" name="salariePrenom" value={formData.salariePrenom} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Date de naissance</label>
+                                            <input type="text" name="salarieNaissance" value={formData.salarieNaissance} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 01/01/1990" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Adresse</label>
+                                            <input type="text" name="salarieAdresse" value={formData.salarieAdresse} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700">Numéro de sécurité sociale</label>
+                                            <input type="text" name="salarieSecu" value={formData.salarieSecu} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Détails du contrat</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700">Motif du CDD <span className="text-red-500">*</span></label>
+                                            <input type="text" name="motif" value={formData.motif} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Remplacement de Mme X" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Date de début <span className="text-red-500">*</span></label>
+                                            <input type="text" name="dateDebut" value={formData.dateDebut} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 01/11/2025" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Date de fin</label>
+                                            <input type="text" name="dateFin" value={formData.dateFin} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 31/12/2025" />
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700">Durée minimale (si terme imprécis)</label>
+                                            <input type="text" name="dureeMinimale" value={formData.dureeMinimale} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 3 mois" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Période d’essai</label>
+                                            <input type="text" name="periodeEssai" value={formData.periodeEssai} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 1 semaine" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Poste <span className="text-red-500">*</span></label>
+                                            <input type="text" name="poste" value={formData.poste} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Classification</label>
+                                            <input type="text" name="classification" value={formData.classification} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Employé, coefficient 150" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Convention collective</label>
+                                            <input type="text" name="convention" value={formData.convention} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Syntec" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Salaire brut mensuel <span className="text-red-500">*</span></label>
+                                            <input type="text" name="salaire" value={formData.salaire} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 2000 euros" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Primes/Avantages</label>
+                                            <input type="text" name="primes" value={formData.primes} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Tickets restaurant" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Heures par semaine <span className="text-red-500">*</span></label>
+                                            <input type="text" name="heures" value={formData.heures} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 35 heures" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Horaires</label>
+                                            <input type="text" name="horaires" value={formData.horaires} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 9h-17h" />
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700">Lieu de travail <span className="text-red-500">*</span></label>
+                                            <input type="text" name="lieu" value={formData.lieu} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Signatures</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Nom du signataire (Employeur)</label>
+                                            <input type="text" name="signatureEmployeur" value={formData.signatureEmployeur} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Nom du signataire (Salarié)</label>
+                                            <input type="text" name="signatureSalarie" value={formData.signatureSalarie} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Lieu de signature</label>
+                                            <input type="text" name="lieuSignature" value={formData.lieuSignature} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Paris" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Date de signature</label>
+                                            <input type="text" name="dateSignature" value={formData.dateSignature} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 22/06/2025" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Template</label>
+                                            <select name="theme" value={formData.theme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="classique">Classique</option>
+                                                <option value="moderne">Moderne</option>
+                                                <option value="minimaliste">Minimaliste</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Police</label>
+                                            <select name="font" value={formData.font} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="Roboto">Roboto</option>
+                                                <option value="Open Sans">Open Sans</option>
+                                                <option value="Merriweather">Merriweather</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                    <button onClick={generatePreview} disabled={!isFormValid} className={`bg-indigo-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'}`}>Prévisualiser</button>
+                                    <button onClick={generatePDF} disabled={!isFormValid} className={`bg-green-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-700'}`}>Télécharger PDF</button>
+                                    <button onClick={generateDOCX} disabled={!isFormValid} className={`bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}>Télécharger DOCX</button>
+                                </div>
+                                <button onClick={resetForm} className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200 w-full">Réinitialiser le formulaire</button>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Aperçu</h2>
+                            <div className="flex flex-col gap-4">
+                                <div className="overflow-auto max-h-[60vh] bg-white border border-gray-200 rounded-lg p-4">
+                                    <div dangerouslySetInnerHTML={{ __html: preview }} />
+                                </div>
+                                <div className="bg-gray-50 p-4 rounded-lg shadow-inner" style={{ borderLeft: `4px solid ${templates[formData.theme].accent}` }}>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Template sélectionné : <span className="font-bold capitalize">{formData.theme}</span></p>
+                                    <div className="w-8 h-4 mb-2" style={{ backgroundColor: templates[formData.theme].accent }}></div>
+                                    <p className="text-sm text-gray-600 mb-4">Police sélectionnée : <span className="font-bold">{formData.font}</span></p>
+                                    <p className="text-sm mb-4" style={{ fontFamily: formData.font, fontSize: '14px' }}>Exemple de texte : Voici à quoi ressemble votre police.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        try {
+            const rootElement = document.getElementById('root');
+            if (rootElement) {
+                const root = createRoot(rootElement);
+                root.render(
+                    <ErrorBoundary>
+                        <App />
+                    </ErrorBoundary>
+                );
+            } else {
+                console.error("L'élément root n'a pas été trouvé.");
+            }
+        } catch (err) {
+            console.error("Erreur lors du rendu de l'application :", err);
+        }
+    </script>
+</body>
+</html>

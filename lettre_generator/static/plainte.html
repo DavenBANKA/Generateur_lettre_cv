@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur de Lettre - EPL E.FRA.TO</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@7.1.1/build/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display&family=Montserrat&family=Lora&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel" data-presets="react">
+        const { useState, useEffect } = React;
+        const { createRoot } = ReactDOM;
+        const { jsPDF } = window.jspdf;
+
+        const App = () => {
+            const [formData, setFormData] = useState({
+                nom: '',
+                email: '',
+                telephone: '',
+                adresse: '',
+                destinataire: '',
+                entreprise: '',
+                adressePoste: '',
+                poste: '',
+                parcours: '',
+                competences: '',
+                domainePoste: '',
+                motivation: '',
+                theme: 'classique',
+                font: 'Playfair Display',
+                model: 'emploi'
+            });
+            const [preview, setPreview] = useState('');
+            const [errors, setErrors] = useState({});
+            const [isFormValid, setIsFormValid] = useState(false);
+
+            const themes = {
+                classique: { bg: '#FFFFFF', text: '#000000', accent: '#2E4053' },
+                moderne: { bg: '#F8F9F9', text: '#1C2526', accent: '#3498DB' },
+                elegant: { bg: '#ECF0F1', text: '#17202A', accent: '#E74C3C' }
+            };
+
+            const quotes = [
+                "La justice exige que chaque plainte soit entendue.",
+                "Un témoignage sincère éclaire la vérité.",
+                "La persévérance triomphe de tout.",
+                "Chaque parole compte dans la quête de justice.",
+                "L’honnêteté est la meilleure défense."
+            ];
+
+            const getRandomQuote = () => quotes[Math.floor(Math.random() * quotes.length)];
+
+            const models = {
+                emploi: {
+                    model1: {
+                        intro: 'Par la présente, je vous adresse ma candidature pour le poste de [POSTE] au sein de [ENTREPRISE]. Fort de mon expérience et de ma passion pour ce domaine, je suis convaincu que mes compétences et mon engagement peuvent contribuer de manière significative à vos projets.',
+                        motivation: 'Mon parcours en [PARCOURS] m’a permis d’acquérir des compétences solides en [COMPÉTENCES], parfaitement adaptées aux exigences de ce poste. Mon intérêt pour [ENTREPRISE] découle de sa réputation d’excellence et de son engagement envers l’innovation, des valeurs que je partage profondément.',
+                        experiences: 'Parmi mes réalisations, j’ai notamment contribué à des projets où ma rigueur et mon sens de l’innovation ont été déterminants. Ces expériences m’ont appris à m’adapter rapidement, à collaborer efficacement avec des équipes pluridisciplinaires et à résoudre des problématiques avec créativité.',
+                        conclusion: 'Je serais honoré de contribuer au succès de [ENTREPRISE] et de mettre mes compétences au service de vos ambitions. Je reste disponible pour un entretien afin de discuter de la manière dont je peux participer à vos projets futurs.'
+                    },
+                    model2: {
+                        intro: 'Je me permets de vous soumettre ma candidature pour le poste de [POSTE] chez [ENTREPRISE]. Avec une formation en [PARCOURS] et une expérience significative en [COMPÉTENCES], je suis convaincu que je peux apporter une réelle valeur ajoutée à votre équipe.',
+                        motivation: 'Mon parcours académique et professionnel m’a permis de développer des compétences en gestion et en leadership. Je suis particulièrement impressionné par les initiatives de [ENTREPRISE] dans [DOMAINE LIÉ AU POSTE].',
+                        experiences: 'Lors de mon précédent emploi, j’ai mené à bien plusieurs projets qui ont renforcé mes compétences en gestion et en leadership. Ces expériences m’ont appris à gérer des situations sous pression tout en maintenant un haut niveau de professionnalisme.',
+                        conclusion: 'Je suis impatient de pouvoir discuter de ma candidature plus en détail lors d’un entretien et vous remercie pour l’attention portée à ma candidature.'
+                    }
+                },
+                stage: {
+                    model1: {
+                        intro: 'Étudiant(e) en [PARCOURS], je suis enthousiaste à l’idée de rejoindre [ENTREPRISE] pour un stage en tant que [POSTE]. Votre entreprise, reconnue pour son dynamisme et son innovation, représente une opportunité unique pour enrichir mes compétences.',
+                        motivation: 'Mes connaissances en [COMPÉTENCES] et ma motivation à apprendre font de moi un(e) candidat(e) idéal(e) pour ce stage. Ce stage s’inscrit parfaitement dans mon projet de formation et mes aspirations professionnelles.',
+                        experiences: 'Au cours de mes études, j’ai développé une solide base théorique que j’ai complétée par des projets pratiques. Ces expériences m’ont permis de cultiver une approche analytique et une capacité à travailler en équipe.',
+                        conclusion: 'Je serais ravi(e) d’échanger avec vous lors d’un entretien pour discuter de ma contribution potentielle à [ENTREPRISE]. Ce stage représente une étape clé dans mon parcours.'
+                    }
+                },
+                autre: {
+                    model1: {
+                        intro: 'Je me permets de vous contacter pour le poste de [POSTE] au sein de [ENTREPRISE]. Votre organisation, connue pour son engagement dans [DOMAINE LIÉ AU POSTE], m’inspire et m’incite à proposer ma candidature.',
+                        motivation: 'Grâce à mon expérience en [PARCOURS], j’ai développé des compétences en [COMPÉTENCES] qui me permettent de relever les défis associés à ce poste. Je suis particulièrement motivé par la perspective de participer à des projets innovants au sein de votre organisation.',
+                        experiences: 'Mes expériences passées m’ont permis de développer une approche méthodique et une capacité à résoudre des problèmes complexes. J’ai également appris à communiquer efficacement avec des interlocuteurs variés.',
+                        conclusion: 'Je suis disponible pour discuter de cette opportunité et de ma motivation lors d’un échange. Intégrer [ENTREPRISE] serait une chance unique de contribuer à vos projets tout en poursuivant mon développement professionnel.'
+                    }
+                },
+                avocat: {
+                    model1: {
+                        intro: 'Par la présente, en ma qualité d’avocat, je vous écris au nom de mon client, [CLIENT], concernant [OBJET].',
+                        motivation: 'Fort de mon expérience en [PARCOURS], notamment en [COMPÉTENCES], je suis mandaté pour représenter les intérêts de [CLIENT] dans cette affaire. Mon engagement envers la défense des droits et la recherche de solutions juridiques équitables guide mon intervention.',
+                        experiences: 'Au cours de ma pratique, j’ai traité des dossiers similaires impliquant [DOMAINE LIÉ AU POSTE], ce qui m’a permis de développer une expertise approfondie et une approche rigoureuse. Mes interventions ont souvent conduit à des résolutions amiables ou judiciaires favorables.',
+                        conclusion: 'Je vous invite à me contacter pour convenir d’un rendez-vous ou pour toute correspondance ultérieure concernant ce dossier. Dans l’attente de votre réponse, je vous prie d’agréer, [DESTINATAIRE], l’expression de mes salutations distinguées.'
+                    },
+                    model2: {
+                        intro: 'Je soussigné, [NOM], avocat au barreau, agissant pour le compte de [CLIENT], vous adresse la présente au sujet de [OBJET].',
+                        motivation: 'Mon parcours en [PARCOURS] et mes compétences en [COMPÉTENCES] me permettent d’assurer une défense efficace des intérêts de [CLIENT]. Cette affaire, relevant de [DOMAINE LIÉ AU POSTE], requiert une analyse juridique précise que je suis en mesure de fournir.',
+                        experiences: 'J’ai représenté de nombreux clients dans des litiges similaires, mettant en œuvre des stratégies juridiques adaptées pour garantir leurs droits. Mon expérience m’a appris à négocier avec fermeté tout en privilégiant, lorsque possible, des solutions amiables.',
+                        conclusion: 'Je reste à votre disposition pour toute discussion ou précision concernant ce dossier. Veuillez agréer, [DESTINATAIRE], l’expression de mes salutations les meilleures.'
+                    }
+                },
+                temoignage: {
+                    model1: {
+                        intro: 'Je soussigné, [NOM], atteste par la présente des faits suivants concernant [CONTEXTE] impliquant [PERSONNE CONCERNÉE].',
+                        motivation: 'En ma qualité de [PARCOURS], j’ai eu l’occasion d’observer ou de participer aux événements décrits ci-après. Mon témoignage vise à relater de manière fidèle et précise les faits dont j’ai connaissance.',
+                        experiences: 'Dans le cadre de [CONTEXTE], j’ai constaté [FAITS]. Ces observations sont basées sur ma relation avec [PERSONNE CONCERNÉE] et sur les événements survenus dans [DOMAINE LIÉ AU POSTE].',
+                        conclusion: 'Je certifie que les informations fournies dans ce témoignage sont exactes et véridiques à ma connaissance. Je reste à votre disposition pour toute clarification ou complément d’information. Veuillez agréer, [DESTINATAIRE], l’expression de mes salutations distinguées.'
+                    },
+                    model2: {
+                        intro: 'Par la présente, je, [NOM], souhaite témoigner en faveur de [PERSONNE CONCERNÉE] dans le contexte de [CONTEXTE].',
+                        motivation: 'Fort de mon expérience en [PARCOURS] et de mes interactions avec [PERSONNE CONCERNÉE], je suis en mesure de fournir un compte rendu objectif des faits. Ce témoignage reflète mon engagement à rapporter la vérité.',
+                        experiences: 'Au cours de [CONTEXTE], j’ai pu constater [FAITS]. Ces faits, survenus dans [DOMAINE LIÉ AU POSTE], témoignent de la situation ou du comportement de [PERSONNE CONCERNÉE].',
+                        conclusion: 'Je déclare que ce témoignage est sincère et conforme à la réalité. Je suis disponible pour répondre à toute question relative à ce document. Veuillez agréer, [DESTINATAIRE], l’expression de mes salutations respectueuses.'
+                    }
+                },
+                plainte: {
+                    model1: {
+                        intro: 'Je soussigné, [NOM], vous adresse la présente pour formuler une plainte formelle concernant [OBJET DE LA PLAINTE] survenu(e) auprès de [ENTREPRISE].',
+                        motivation: 'En tant que [PARCOURS], j’ai été confronté(e) à une situation inacceptable qui m’a causé un préjudice. Cette plainte vise à exposer les faits et à obtenir une résolution équitable.',
+                        experiences: 'Les faits suivants se sont produits : [DÉTAILS DE L’INCIDENT]. Ces événements, survenus dans le cadre de [DOMAINE LIÉ AU POSTE], ont entraîné [CONSÉQUENCES].',
+                        conclusion: 'En conséquence, je vous demande [RÉSOLUTION DEMANDÉE]. Je vous invite à répondre dans un délai raisonnable, faute de quoi je me réserve le droit d’engager des démarches supplémentaires. Veuillez agréer, [DESTINATAIRE], l’expression de mes salutations distinguées.'
+                    },
+                    model2: {
+                        intro: 'Par la présente, je, [NOM], souhaite porter à votre attention une plainte relative à [OBJET DE LA PLAINTE] impliquant [ENTREPRISE].',
+                        motivation: 'En ma qualité de [PARCOURS], je suis directement concerné(e) par les faits décrits ci-après. Cette plainte a pour but de signaler un manquement et de demander une action corrective.',
+                        experiences: 'Le [DATE], j’ai été confronté(e) à [DÉTAILS DE L’INCIDENT]. Ces incidents, relevant de [DOMAINE LIÉ AU POSTE], ont causé [CONSÉQUENCES].',
+                        conclusion: 'Je sollicite [RÉSOLUTION DEMANDÉE] pour remédier à cette situation. Je reste disponible pour toute discussion et attends votre réponse sous [DÉLAI]. Veuillez agréer, [DESTINATAIRE], l’expression de mes salutations respectueuses.'
+                    }
+                }
+            };
+
+            const sanitizeInput = (input) => {
+                if (typeof input !== 'string') return '';
+                return input
+                    .trim()
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            };
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+                validateField(name, value);
+            };
+
+            const validateField = (name, value) => {
+                const newErrors = { ...errors };
+                switch (name) {
+                    case 'nom':
+                        if (!value) newErrors.nom = 'Le nom est requis.';
+                        else if (!/^[a-zA-Z\s]{1,100}$/.test(value)) newErrors.nom = 'Le nom ne peut contenir que des lettres et des espaces (max 100 caractères).';
+                        else delete newErrors.nom;
+                        break;
+                    case 'email':
+                        if (!value) newErrors.email = 'L’email est requis.';
+                        else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) newErrors.email = 'Adresse email invalide.';
+                        else delete newErrors.email;
+                        break;
+                    case 'telephone':
+                        if (value && !/^\+?\d{8,15}$/.test(value)) newErrors.telephone = 'Numéro de téléphone invalide (8-15 chiffres).';
+                        else delete newErrors.telephone;
+                        break;
+                    case 'destinataire':
+                        if (!value) newErrors.destinataire = 'Le destinataire est requis.';
+                        else if (!/^[a-zA-Z\s]{1,100}$/.test(value)) newErrors.destinataire = 'Le destinataire ne peut contenir que des lettres et des espaces (max 100 caractères).';
+                        else delete newErrors.destinataire;
+                        break;
+                    case 'entreprise':
+                        if (!value) newErrors.entreprise = 'L’entreprise est requise.';
+                        else if (!/^[a-zA-Z0-9\s]{1,100}$/.test(value)) newErrors.entreprise = 'L’entreprise ne peut contenir que des lettres, chiffres et espaces (max 100 caractères).';
+                        else delete newErrors.entreprise;
+                        break;
+                    case 'poste':
+                        if (!value) newErrors.poste = 'L’objet ou le contexte est requis.';
+                        else if (value.length > 100) newErrors.poste = 'L’objet ou le contexte ne peut pas dépasser 100 caractères.';
+                        else delete newErrors.poste;
+                        break;
+                    case 'parcours':
+                        if (!value) newErrors.parcours = 'Le parcours ou la qualité est requis.';
+                        else if (value.length > 1000) newErrors.parcours = 'Le parcours ne peut pas dépasser 1000 caractères.';
+                        else delete newErrors.parcours;
+                        break;
+                    case 'competences':
+                        if (!value) newErrors.competences = 'Les faits ou détails sont requis.';
+                        else if (value.length > 1000) newErrors.competences = 'Les faits ne peuvent pas dépasser 1000 caractères.';
+                        else delete newErrors.competences;
+                        break;
+                    case 'domainePoste':
+                        if (value.length > 100) newErrors.domainePoste = 'Le domaine ne peut pas dépasser 100 caractères.';
+                        else delete newErrors.domainePoste;
+                        break;
+                    case 'motivation':
+                        if (value.length > 1000) newErrors.motivation = 'Le contenu additionnel ne peut pas dépasser 1000 caractères.';
+                        else delete newErrors.motivation;
+                        break;
+                    default:
+                        break;
+                }
+                setErrors(newErrors);
+                setIsFormValid(Object.keys(newErrors).length === 0 && ['nom', 'email', 'destinataire', 'entreprise', 'poste', 'parcours', 'competences'].every(key => formData[key]));
+            };
+
+            const calculateCompletion = () => {
+                const requiredFields = ['nom', 'email', 'destinataire', 'entreprise', 'poste', 'parcours', 'competences'];
+                const filledFields = requiredFields.filter(key => formData[key]).length;
+                return Math.round((filledFields / requiredFields.length) * 100);
+            };
+
+            const countWords = (text) => {
+                return text.split(/\s+/).filter(word => word.length > 0).length;
+            };
+
+            const resetForm = () => {
+                if (window.confirm('Voulez-vous réinitialiser le formulaire ? Toutes les données seront perdues.')) {
+                    setFormData({
+                        nom: '',
+                        email: '',
+                        telephone: '',
+                        adresse: '',
+                        destinataire: '',
+                        entreprise: '',
+                        adressePoste: '',
+                        poste: '',
+                        parcours: '',
+                        competences: '',
+                        domainePoste: '',
+                        motivation: '',
+                        theme: 'classique',
+                        font: 'Playfair Display',
+                        model: 'emploi'
+                    });
+                    setErrors({});
+                    setPreview('');
+                    setIsFormValid(false);
+                }
+            };
+
+            const getRandomModel = (category) => {
+                const modelKeys = Object.keys(models[category]);
+                const randomKey = modelKeys[Math.floor(Math.random() * modelKeys.length)];
+                return models[category][randomKey];
+            };
+
+            const replacePlaceholders = (template, data) => {
+                return template
+                    .replace(/\[POSTE\]/g, data.poste)
+                    .replace(/\[OBJET\]/g, data.poste)
+                    .replace(/\[CONTEXTE\]/g, data.poste)
+                    .replace(/\[OBJET DE LA PLAINTE\]/g, data.poste)
+                    .replace(/\[ENTREPRISE\]/g, data.entreprise)
+                    .replace(/\[CLIENT\]/g, data.nom)
+                    .replace(/\[NOM\]/g, data.nom)
+                    .replace(/\[PERSONNE CONCERNÉE\]/g, data.destinataire)
+                    .replace(/\[DESTINATAIRE\]/g, data.destinataire)
+                    .replace(/\[PARCOURS\]/g, data.parcours)
+                    .replace(/\[COMPÉTENCES\]/g, data.competences)
+                    .replace(/\[FAITS\]/g, data.competences)
+                    .replace(/\[DÉTAILS DE L’INCIDENT\]/g, data.competences)
+                    .replace(/\[RÉSOLUTION DEMANDÉE\]/g, data.motivation || 'une résolution appropriée')
+                    .replace(/\[CONSÉQUENCES\]/g, data.domainePoste || 'des désagréments')
+                    .replace(/\[DATE\]/g, data.domainePoste || 'récemment')
+                    .replace(/\[DOMAINE LIÉ AU POSTE\]/g, data.domainePoste || 'ce domaine');
+            };
+
+            const generatePreview = () => {
+                if (!isFormValid) return;
+
+                const category = formData.model;
+                const selectedModel = getRandomModel(category);
+
+                const date = new Date().toLocaleDateString('fr-FR', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                });
+
+                const lettre = `
+                    <div style="font-family: '${formData.font}', serif; background: ${themes[formData.theme].bg}; color: ${themes[formData.theme].text}; padding: 15px; border: 2px solid ${themes[formData.theme].accent}; max-width: 595px; margin: auto; font-size: 12pt;">
+                        <div style="background: ${themes[formData.theme].accent}; color: #FFFFFF; padding: 8px; text-align: center; margin-bottom: 15px;">
+                            <h1 style="font-size: 16pt; margin: 0;">${formData.model === 'avocat' ? 'Lettre d\'Avocat' : formData.model === 'temoignage' ? 'Lettre de Témoignage' : formData.model === 'plainte' ? 'Lettre de Plainte' : 'Lettre de Motivation'}</h1>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <div>
+                                <h2 style="font-size: 14pt; font-weight: bold; margin-bottom: 6px;">${formData.nom.toUpperCase()}</h2>
+                                <p>${formData.email}</p>
+                                ${formData.telephone ? `<p>${formData.telephone}</p>` : ''}
+                                ${formData.adresse ? `<p>${formData.adresse}</p>` : ''}
+                            </div>
+                            <div style="text-align: right;">
+                                <p style="font-weight: bold;">${formData.entreprise}</p>
+                                <p>${formData.destinataire}</p>
+                                ${formData.adressePoste ? `<p>${formData.adressePoste}</p>` : ''}
+                                <p>Lomé, le ${date}</p>
+                            </div>
+                        </div>
+                        <hr style="border: 1px solid ${themes[formData.theme].accent}; margin: 12px 0;" />
+                        <h3 style="font-size: 13pt; color: ${themes[formData.theme].accent}; margin: 12px 0 8px; font-style: italic;">Objet : ${formData.poste}</h3>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.intro, formData)}</p>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.motivation, formData)}</p>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.experiences, formData)}</p>
+                        ${formData.motivation ? `<p style="margin-bottom: 8px; line-height: 1.4;">${formData.motivation}</p>` : ''}
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.conclusion, formData)}</p>
+                        <hr style="border: 1px solid ${themes[formData.theme].accent}; margin: 12px 0;" />
+                        <div style="text-align: right;">
+                            <p style="margin-top: 15px;">${formData.model === 'avocat' || formData.model === 'temoignage' || formData.model === 'plainte' ? 'Veuillez agréer, l’expression de mes salutations distinguées,' : 'Cordialement,'}</p>
+                            <p style="font-size: 16pt; margin-top: 6px; font-weight: bold;">${formData.nom}</p>
+                        </div>
+                    </div>
+                `;
+
+                setPreview(lette);
+            };
+
+            const motivations = [
+                ({ nom, parcours, competences, poste, entreprise }) => {
+                    if (formData.model === 'avocat') {
+                        return `En ma qualité d’avocat, fort de mon expertise en ${parcours} et de mes compétences en ${competences}, je représente mon client dans l’affaire concernant ${poste} face à ${entreprise}. Mon objectif est d’assurer une résolution équitable et conforme au droit.`;
+                    } else if (formData.model === 'temoignage') {
+                        return `En tant que ${nom}, ayant une expérience en ${parcours}, je témoigne des faits survenus dans ${poste} impliquant ${entreprise}. Ce témoignage vise à relater fidèlement les événements observés.`;
+                    } else if (formData.model === 'plainte') {
+                        return `En tant que ${nom}, en raison de ma relation en ${parcours} avec ${entreprise}, je formule cette plainte concernant ${poste}. Les détails fournis visent à obtenir une résolution appropriée.`;
+                    } else {
+                        return `En tant que ${nom}, avec mon parcours en ${parcours} et mes compétences en ${competences}, je suis particulièrement motivé(e) à rejoindre ${entreprise} en tant que ${poste}. Je suis convaincu(e) que mon profil correspond parfaitement aux attentes de ce poste.`;
+                    }
+                }
+            ];
+
+            const generateMotivation = () => {
+                const { nom, parcours, competences, poste, entreprise } = formData;
+                const randomIndex = Math.floor(Math.random() * motivations.length);
+                const generateMotivationText = motivations[randomIndex];
+                const motivation = generateMotivationText({ nom, parcours, competences, poste, entreprise });
+                setFormData(prev => ({ ...prev, motivation }));
+            };
+
+            const defaultModel = {
+                intro: formData.model === 'avocat'
+                    ? 'Par la présente, en ma qualité d’avocat, je vous écris au nom de mon client concernant [OBJET].'
+                    : formData.model === 'temoignage'
+                    ? 'Je soussigné, [NOM], atteste par la présente des faits suivants concernant [CONTEXTE].'
+                    : formData.model === 'plainte'
+                    ? 'Je soussigné, [NOM], vous adresse la présente pour formuler une plainte concernant [OBJET DE LA PLAINTE].'
+                    : 'Par la présente, je vous adresse ma candidature pour le poste de [POSTE] au sein de [ENTREPRISE].',
+                motivation: formData.model === 'avocat'
+                    ? 'Mon expertise en [PARCOURS] et mes compétences en [COMPÉTENCES] me permettent de représenter efficacement les intérêts de mon client.'
+                    : formData.model === 'temoignage'
+                    ? 'En ma qualité de [PARCOURS], j’ai eu l’occasion d’observer les faits décrits ci-après.'
+                    : formData.model === 'plainte'
+                    ? 'En tant que [PARCOURS], j’ai été confronté(e) à une situation inacceptable décrite ci-après.'
+                    : 'Mon parcours en [PARCOURS] m’a permis d’acquérir des compétences solides en [COMPÉTENCES].',
+                experiences: formData.model === 'avocat'
+                    ? 'J’ai traité de nombreux dossiers dans [DOMAINE LIÉ AU POSTE], développant une approche rigoureuse et stratégique.'
+                    : formData.model === 'temoignage'
+                    ? 'Dans le cadre de [CONTEXTE], j’ai constaté [FAITS].'
+                    : formData.model === 'plainte'
+                    ? 'Les faits suivants se sont produits : [DÉTAILS DE L’INCIDENT].'
+                    : 'Parmi mes réalisations, j’ai contribué à des projets où ma rigueur a été déterminante.',
+                conclusion: formData.model === 'avocat' || formData.model === 'temoignage' || formData.model === 'plainte'
+                    ? 'Je vous invite à me contacter pour toute correspondance ultérieure. Veuillez agréer, [DESTINATAIRE], l’expression de mes salutations distinguées.'
+                    : 'Je serais honoré de contribuer au succès de [ENTREPRISE] et reste disponible pour un entretien.'
+            };
+
+            const getCompleteModel = (selectedModel) => {
+                return {
+                    intro: selectedModel.intro || defaultModel.intro,
+                    motivation: selectedModel.motivation || defaultModel.motivation,
+                    experiences: selectedModel.experiences || defaultModel.experiences,
+                    conclusion: selectedModel.conclusion || defaultModel.conclusion
+                };
+            };
+
+            const generatePDF = () => {
+                if (!isFormValid) return;
+
+                try {
+                    const doc = new jsPDF();
+                    const category = formData.model;
+                    const selectedModel = getRandomModel(category);
+                    const model = getCompleteModel(selectedModel);
+
+                    const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+                    const sanitizedFormData = {
+                        nom: sanitizeInput(formData.nom),
+                        email: sanitizeInput(formData.email),
+                        telephone: sanitizeInput(formData.telephone),
+                        adresse: sanitizeInput(formData.adresse),
+                        entreprise: sanitizeInput(formData.entreprise),
+                        destinataire: sanitizeInput(formData.destinataire),
+                        adressePoste: sanitizeInput(formData.adressePoste),
+                        poste: sanitizeInput(formData.poste),
+                        parcours: sanitizeInput(formData.parcours),
+                        competences: sanitizeInput(formData.competences),
+                        motivation: sanitizeInput(formData.motivation),
+                        domainePoste: sanitizeInput(formData.domainePoste)
+                    };
+
+                    doc.setFont(formData.font === 'Playfair Display' ? 'times' : formData.font === 'Montserrat' ? 'helvetica' : 'times');
+                    doc.setFontSize(12);
+                    doc.setTextColor(themes[formData.theme].text);
+                    doc.setFillColor(themes[formData.theme].accent);
+                    doc.rect(10, 10, 190, 18, 'F');
+                    doc.setTextColor('#FFFFFF');
+                    doc.setFontSize(16);
+                    doc.text(formData.model === 'avocat' ? 'Lettre d\'Avocat' : formData.model === 'temoignage' ? 'Lettre de Témoignage' : formData.model === 'plainte' ? 'Lettre de Plainte' : 'Lettre de Motivation', 105, 20, { align: 'center' });
+                    doc.setDrawColor(themes[formData.theme].accent);
+                    doc.rect(10, 28, 190, 259, 'S');
+                    doc.setFontSize(14);
+                    doc.setTextColor(themes[formData.theme].text);
+                    doc.text(sanitizedFormData.nom.toUpperCase(), 15, 36);
+                    doc.setFontSize(12);
+                    let y = 42;
+                    doc.text(sanitizedFormData.email, 15, y);
+
+                    if (sanitizedFormData.telephone) {
+                        y += 6;
+                        doc.text(sanitizedFormData.telephone, 15, y);
+                    }
+
+                    if (sanitizedFormData.adresse) {
+                        y += 6;
+                        doc.text(sanitizedFormData.adresse, 15, y);
+                    }
+
+                    doc.text(sanitizedFormData.entreprise, 195, 36, { align: 'right' });
+                    doc.text(sanitizedFormData.destinataire, 195, 42, { align: 'right' });
+
+                    y = 42;
+                    if (sanitizedFormData.adressePoste) {
+                        y += 6;
+                        doc.text(sanitizedFormData.adressePoste, 195, y, { align: 'right' });
+                    }
+
+                    y += 6;
+                    doc.text(`Lomé, le ${date}`, 195, y, { align: 'right' });
+                    doc.setDrawColor(themes[formData.theme].accent);
+                    doc.line(15, y + 8, 195, y + 8);
+                    doc.setFontSize(13);
+                    doc.setTextColor(themes[formData.theme].accent);
+                    y += 14;
+                    doc.text(`Objet : ${sanitizedFormData.poste}`, 15, y);
+                    doc.setFontSize(12);
+                    doc.setTextColor(themes[formData.theme].text);
+                    y += 10;
+
+                    const introText = replacePlaceholders(model.intro, sanitizedFormData);
+                    doc.text(introText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(introText, 185).length * 4.5;
+
+                    y += 6;
+                    const motivationText = replacePlaceholders(model.motivation, sanitizedFormData);
+                    doc.text(motivationText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(motivationText, 185).length * 4.5;
+
+                    y += 6;
+                    const experiencesText = replacePlaceholders(model.experiences, sanitizedFormData);
+                    doc.text(experiencesText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(experiencesText, 185).length * 4.5;
+
+                    if (sanitizedFormData.motivation) {
+                        y += 6;
+                        doc.text(sanitizedFormData.motivation, 15, y, { maxWidth: 185 });
+                        y += doc.splitTextToSize(sanitizedFormData.motivation, 185).length * 4.5;
+                    }
+
+                    y += 6;
+                    const conclusionText = replacePlaceholders(model.conclusion, sanitizedFormData);
+                    doc.text(conclusionText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(conclusionText, 185).length * 4.5;
+
+                    doc.line(15, y + 8, 195, y + 8);
+                    y += 12;
+                    doc.text(formData.model === 'avocat' || formData.model === 'temoignage' || formData.model === 'plainte' ? 'Veuillez agréer, l’expression de mes salutations distinguées,' : 'Cordialement,', 195, y, { align: 'right' });
+                    doc.setFontSize(16);
+                    y += 8;
+                    doc.text(sanitizedFormData.nom, 195, y, { align: 'right' });
+
+                    doc.save(`lettre_${formData.model === 'avocat' ? 'avocat' : formData.model === 'temoignage' ? 'temoignage' : formData.model === 'plainte' ? 'plainte' : 'motivation'}_${sanitizedFormData.nom}.pdf`);
+                } catch (err) {
+                    console.error("Erreur lors de la génération du PDF :", err);
+                    setErrors(prev => ({ ...prev, pdf: `Erreur lors de la génération du PDF : ${err.message}` }));
+                }
+            };
+
+            const generateDOCX = () => {
+                if (!isFormValid) return;
+                try {
+                    const { Document, Paragraph, TextRun, Packer } = window.docx;
+                    const category = formData.model;
+                    const selectedModel = getRandomModel(category);
+                    const model = getCompleteModel(selectedModel);
+
+                    const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+                    const sanitizedFormData = {
+                        nom: sanitizeInput(formData.nom),
+                        email: sanitizeInput(formData.email),
+                        telephone: sanitizeInput(formData.telephone),
+                        adresse: sanitizeInput(formData.adresse),
+                        entreprise: sanitizeInput(formData.entreprise),
+                        destinataire: sanitizeInput(formData.destinataire),
+                        adressePoste: sanitizeInput(formData.adressePoste),
+                        poste: sanitizeInput(formData.poste),
+                        parcours: sanitizeInput(formData.parcours),
+                        competences: sanitizeInput(formData.competences),
+                        motivation: sanitizeInput(formData.motivation),
+                        domainePoste: sanitizeInput(formData.domainePoste)
+                    };
+
+                    const doc = new Document({
+                        sections: [{
+                            properties: {},
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: formData.model === 'avocat' ? 'Lettre d\'Avocat' : formData.model === 'temoignage' ? 'Lettre de Témoignage' : formData.model === 'plainte' ? 'Lettre de Plainte' : 'Lettre de Motivation',
+                                            bold: true,
+                                            size: 28,
+                                            color: themes[formData.theme].accent
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.nom.toUpperCase(),
+                                            bold: true,
+                                            size: 24
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: sanitizedFormData.email })] }),
+                                sanitizedFormData.telephone && new Paragraph({ children: [new TextRun({ text: sanitizedFormData.telephone })] }),
+                                sanitizedFormData.adresse && new Paragraph({ children: [new TextRun({ text: sanitizedFormData.adresse })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.entreprise,
+                                            bold: true
+                                        })
+                                    ],
+                                    alignment: 'right'
+                                }),
+                                new Paragraph({
+                                    children: [new TextRun({ text: sanitizedFormData.destinataire })],
+                                    alignment: 'right'
+                                }),
+                                sanitizedFormData.adressePoste && new Paragraph({
+                                    children: [new TextRun({ text: sanitizedFormData.adressePoste })],
+                                    alignment: 'right'
+                                }),
+                                new Paragraph({
+                                    children: [new TextRun({ text: `Lomé, le ${date}` })],
+                                    alignment: 'right'
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Objet : ${sanitizedFormData.poste}`,
+                                            bold: true,
+                                            color: themes[formData.theme].accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(model.intro, sanitizedFormData) })] }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(model.motivation, sanitizedFormData) })] }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(model.experiences, sanitizedFormData) })] }),
+                                sanitizedFormData.motivation && new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                sanitizedFormData.motivation && new Paragraph({ children: [new TextRun({ text: sanitizedFormData.motivation })] }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(model.conclusion, sanitizedFormData) })] }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: formData.model === 'avocat' || formData.model === 'temoignage' || formData.model === 'plainte' ? 'Veuillez agréer, l’expression de mes salutations distinguées,' : 'Cordialement,',
+                                            size: 24
+                                        })
+                                    ],
+                                    alignment: 'right'
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.nom,
+                                            bold: true,
+                                            size: 28
+                                        })
+                                    ],
+                                    alignment: 'right'
+                                })
+                            ].filter(Boolean)
+                        }]
+                    });
+
+                    Packer.toBlob(doc).then(blob => {
+                        saveAs(blob, `lettre_${formData.model === 'avocat' ? 'avocat' : formData.model === 'temoignage' ? 'temoignage' : formData.model === 'plainte' ? 'plainte' : 'motivation'}_${sanitizedFormData.nom}.docx`);
+                    });
+                } catch (err) {
+                    console.error("Erreur lors de la génération du DOCX :", err);
+                    setErrors(prev => ({ ...prev, docx: `Erreur lors de la génération du DOCX : ${err.message}` }));
+                }
+            };
+
+            const shareOnSocialMedia = (platform) => {
+                if (!isFormValid) return;
+                const urls = {
+                    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}&quote=${encodeURIComponent('Voici ma lettre !')}`,
+                    twitter: `https://twitter.com/intent/tweet?text=${encodeURIComponent('Voici ma lettre !')}&url=${encodeURIComponent(window.location.href)}`,
+                    linkedin: `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(window.location.href)}&title=${encodeURIComponent('Voici ma lettre !')}`,
+                    whatsapp: `https://wa.me/?text=${encodeURIComponent('Voici ma lettre : ' + window.location.href)}`,
+                    telegram: `https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent('Voici ma lettre !')}`
+                };
+                window.open(urls[platform], '_blank');
+            };
+
+            const copyToClipboard = () => {
+                if (!preview) return;
+                const lettreElement = document.createElement('textarea');
+                lettreElement.value = preview.replace(/<[^>]+>/g, '');
+                document.body.appendChild(lettreElement);
+                lettreElement.select();
+                document.execCommand('copy');
+                document.body.removeChild(lettreElement);
+                alert('La lettre a été copiée dans le presse-papiers.');
+            };
+
+            const printLetter = () => {
+                if (!preview) return;
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(`
+                    <html>
+                        <head>
+                            <title>Impression de la Lettre</title>
+                            <style>
+                                body { font-family: '${formData.font}', serif; }
+                            </style>
+                        </head>
+                        <body>
+                            ${preview}
+                        </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                printWindow.print();
+            };
+
+            useEffect(() => {
+                Object.keys(formData).forEach(key => validateField(key, formData[key]));
+                if (isFormValid) generatePreview();
+            }, [formData, isFormValid]);
+
+            return (
+                <div className="min-h-screen bg-gray-100 py-10 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-6">Générateur de Lettre</h1>
+                            {Object.values(errors).map((error, index) => (
+                                <p key={index} className="text-red-500 mb-2 text-sm">{error}</p>
+                            ))}
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Nom <span className="text-red-500">*</span></label>
+                                    <input type="text" name="nom" value={formData.nom} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Email <span className="text-red-500">*</span></label>
+                                    <input type="email" name="email" value={formData.email} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Téléphone</label>
+                                    <input type="text" name="telephone" value={formData.telephone} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Adresse</label>
+                                    <input type="text" name="adresse" value={formData.adresse} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Destinataire <span className="text-red-500">*</span></label>
+                                    <input type="text" name="destinataire" value={formData.destinataire} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Entreprise/Organisation <span className="text-red-500">*</span></label>
+                                    <input type="text" name="entreprise" value={formData.entreprise} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Adresse de l’organisation</label>
+                                    <input type="text" name="adressePoste" value={formData.adressePoste} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">{formData.model === 'avocat' || formData.model === 'temoignage' || formData.model === 'plainte' ? 'Objet ou Contexte' : 'Poste'} <span className="text-red-500">*</span></label>
+                                    <input type="text" name="poste" value={formData.poste} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">{formData.model === 'temoignage' ? 'Qualité ou Relation' : formData.model === 'plainte' ? 'Contexte ou Relation' : 'Parcours'} <span className="text-red-500">*</span></label>
+                                    <textarea name="parcours" value={formData.parcours} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="3"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">{formData.model === 'temoignage' ? 'Faits Observés' : formData.model === 'plainte' ? 'Détails de l’Incident' : 'Compétences'} <span className="text-red-500">*</span></label>
+                                    <textarea name="competences" value={formData.competences} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="3"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">{formData.model === 'plainte' ? 'Conséquences ou Date' : 'Domaine ou Circonstances'}</label>
+                                    <input type="text" name="domainePoste" value={formData.domainePoste} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div className="relative">
+                                    <label className="block text-sm font-medium text-gray-700">{formData.model === 'plainte' ? 'Résolution Demandée' : 'Contenu additionnel'}</label>
+                                    <textarea name="motivation" value={formData.motivation} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10" rows="3"></textarea>
+                                    <button type="button" onClick={generateMotivation} className="absolute bottom-2 right-2 bg-indigo-600 text-white w-8 h-8 rounded-full flex items-center justify-center hover:bg-indigo-700 transition duration-200">
+                                        <i className="fas fa-magic"></i>
+                                    </button>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Type de lettre</label>
+                                    <select name="model" value={formData.model} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                        <option value="emploi">Emploi</option>
+                                        <option value="stage">Stage</option>
+                                        <option value="autre">Autre</option>
+                                        <option value="avocat">Lettre d'avocat</option>
+                                        <option value="temoignage">Lettre de témoignage</option>
+                                        <option value="plainte">Lettre de plainte</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Thème</label>
+                                    <select name="theme" value={formData.theme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                        <option value="classique">Classique</option>
+                                        <option value="moderne">Moderne</option>
+                                        <option value="elegant">Élégant</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Police</label>
+                                    <select name="font" value={formData.font} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                        <option value="Playfair Display">Playfair Display</option>
+                                        <option value="Montserrat">Montserrat</option>
+                                        <option value="Lora">Lora</option>
+                                    </select>
+                                </div>
+                                <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                    <button onClick={generatePreview} disabled={!isFormValid} className={`bg-indigo-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'}`}>Prévisualiser</button>
+                                    <button onClick={generatePDF} disabled={!isFormValid} className={`bg-green-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-700'}`}>Télécharger PDF</button>
+                                    <button onClick={generateDOCX} disabled={!isFormValid} className={`bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}>Télécharger DOCX</button>
+                                </div>
+                                <div className="flex flex-row space-x-4">
+                                    <button onClick={() => shareOnSocialMedia('facebook')} disabled={!isFormValid} className={`bg-blue-600 text-white w-10 h-10 rounded-full transition duration-200 flex items-center justify-center ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}>
+                                        <i className="fab fa-facebook-f"></i>
+                                    </button>
+                                    <button onClick={() => shareOnSocialMedia('twitter')} disabled={!isFormValid} className={`bg-blue-400 text-white w-10 h-10 rounded-full transition duration-200 flex items-center justify-center ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-500'}`}>
+                                        <i className="fab fa-twitter"></i>
+                                    </button>
+                                    <button onClick={() => shareOnSocialMedia('linkedin')} disabled={!isFormValid} className={`bg-blue-700 text-white w-10 h-10 rounded-full transition duration-200 flex items-center justify-center ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-800'}`}>
+                                        <i className="fab fa-linkedin-in"></i>
+                                    </button>
+                                    <button onClick={() => shareOnSocialMedia('whatsapp')} disabled={!isFormValid} className={`bg-green-500 text-white w-10 h-10 rounded-full transition duration-200 flex items-center justify-center ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-600'}`}>
+                                        <i className="fab fa-whatsapp"></i>
+                                    </button>
+                                    <button onClick={() => shareOnSocialMedia('telegram')} disabled={!isFormValid} className={`bg-blue-500 text-white w-10 h-10 rounded-full transition duration-200 flex items-center justify-center ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-600'}`}>
+                                        <i className="fab fa-telegram-plane"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Aperçu</h2>
+                            <div className="flex flex-col gap-4">
+                                <div className="overflow-auto max-h-[60vh] bg-white border border-gray-200 rounded-lg p-4">
+                                    <div dangerouslySetInnerHTML={{ __html: preview }} />
+                                </div>
+                                <div className="bg-gray-50 p-4 rounded-lg shadow-inner" style={{ borderLeft: `4px solid ${themes[formData.theme].accent}`, maxWidth: '595px', margin: 'auto' }}>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Thème sélectionné : <span className="font-bold capitalize">{formData.theme}</span></p>
+                                    <div className="w-8 h-4 mb-2" style={{ backgroundColor: themes[formData.theme].accent }}></div>
+                                    <p className="text-sm text-gray-600 mb-4">Police sélectionnée : <span className="font-bold">{formData.font}</span></p>
+                                    <p className="text-sm mb-4" style={{ fontFamily: formData.font, fontSize: '14px' }}>Exemple de texte : Voici à quoi ressemble votre police.</p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Statistiques</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Nombre de mots : <span className="font-bold">{preview ? countWords(preview.replace(/<[^>]+>/g, '')) : 0}</span> (idéal : 250-400)</p>
+                                    <p className="text-sm text-gray-600 mb-4">Complétion du formulaire : <span className="font-bold">{calculateCompletion()}%</span></p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Citation du jour</h3>
+                                    <p className="text-sm italic text-gray-600 mb-4">"${getRandomQuote()}"</p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Conseils pour votre lettre</h3>
+                                    <ul className="text-sm text-gray-600 list-none pl-0 mb-4">
+                                        {formData.model === 'avocat' ? (
+                                            <>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Soyez précis et formel dans la description de l’objet.
+                                                </li>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Mentionnez clairement les bases légales pertinentes.
+                                                </li>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Restez concis tout en étant exhaustif.
+                                                </li>
+                                                <li className="flex items-start">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Relisez pour éviter toute ambiguïté juridique.
+                                                </li>
+                                            </>
+                                        ) : formData.model === 'temoignage' ? (
+                                            <>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Décrivez les faits de manière claire et chronologique.
+                                                </li>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Indiquez votre relation avec la personne concernée.
+                                                </li>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Soyez précis et objectif dans vos observations.
+                                                </li>
+                                                <li className="flex items-start">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Vérifiez l’exactitude des informations fournies.
+                                                </li>
+                                            </>
+                                        ) : formData.model === 'plainte' ? (
+                                            <>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Décrivez les faits de manière claire et chronologique.
+                                                </li>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Soyez précis sur les dates et les détails de l’incident.
+                                                </li>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Formulez clairement la résolution demandée.
+                                                </li>
+                                                <li className="flex items-start">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Restez courtois mais ferme dans le ton.
+                                                </li>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Adaptez votre contenu à l’entreprise.
+                                                </li>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Mettez en avant vos compétences clés.
+                                                </li>
+                                                <li className="flex items-start mb-2">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Soyez concis et professionnel.
+                                                </li>
+                                                <li className="flex items-start">
+                                                    <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                                    Relisez pour éviter les fautes.
+                                                </li>
+                                            </>
+                                        )}
+                                    </ul>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Actions</h3>
+                                    <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                        <button onClick={copyToClipboard} className="bg-yellow-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1">Copier</button>
+                                        <button onClick={printLetter} className="bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1">Imprimer</button>
+                                        <button onClick={resetForm} className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200 sm:flex-1">Réinitialiser le formulaire</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        try {
+            const rootElement = document.getElementById('root');
+            if (rootElement) {
+                const root = createRoot(rootElement);
+                root.render(<App />);
+            } else {
+                console.error("L'élément root n'a pas été trouvé.");
+            }
+        } catch (err) {
+            console.error("Erreur lors du rendu de l'application :", err);
+        }
+    </script>
+</body>
+</html>

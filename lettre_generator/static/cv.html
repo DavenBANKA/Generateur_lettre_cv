@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur de CV Professionnel - EPL E.FRA.TO</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@7.1.1/build/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto&family=Open+Sans&family=Merriweather&family=Montserrat&family=Lora&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel" data-presets="react">
+        const { useState, useEffect } = React;
+        const { createRoot } = ReactDOM;
+        const { jsPDF } = window.jspdf;
+
+        class ErrorBoundary extends React.Component {
+            state = { hasError: false, error: null };
+            static getDerivedStateFromError(error) {
+                return { hasError: true, error };
+            }
+            render() {
+                if (this.state.hasError) {
+                    return (
+                        <div className="p-4 bg-red-100 text-red-700 rounded">
+                            <h2>Une erreur est survenue :</h2>
+                            <pre>{this.state.error && this.state.error.toString()}</pre>
+                            <p>Veuillez vérifier les données saisies ou recharger la page.</p>
+                        </div>
+                    );
+                }
+                return this.props.children;
+            }
+        }
+
+        const App = () => {
+            const [formData, setFormData] = useState({
+                nom: '',
+                email: '',
+                telephone: '',
+                adresse: '',
+                portfolio: '',
+                profil: '',
+                experiences: [{ entreprise: '', poste: '', dateDebut: '', dateFin: '', description: '' }],
+                formations: [{ etablissement: '', diplome: '', date: '' }],
+                projets: [{ nom: '', description: '', annee: '' }],
+                certifications: [{ titre: '', organisme: '', date: '' }],
+                competences: [''],
+                langues: [''],
+                theme: 'classique',
+                font: 'Roboto',
+                layout: 'one-column'
+            });
+            const [preview, setPreview] = useState('');
+            const [errors, setErrors] = useState({});
+            const [isFormValid, setIsFormValid] = useState(false);
+
+            const templates = {
+                classique: {
+                    bg: '#FFFFFF',
+                    text: '#000000',
+                    accent: '#2E4053',
+                    border: '2px solid',
+                    headerStyle: 'text-align: center; padding: 10px; background: #2E4053; color: #FFFFFF;',
+                    sectionStyle: 'margin-top: 15px;',
+                    advice: 'Idéal pour les secteurs traditionnels comme la finance ou le droit. Utilisez des descriptions concises et professionnelles.'
+                },
+                moderne: {
+                    bg: '#F8F9F9',
+                    text: '#1C2526',
+                    accent: '#3498DB',
+                    border: '1px solid',
+                    headerStyle: 'padding: 10px; background: #3498DB; color: #FFFFFF; border-radius: 5px;',
+                    sectionStyle: 'margin-top: 20px; padding-left: 10px; border-left: 3px solid #3498DB;',
+                    advice: 'Parfait pour les industries technologiques ou créatives. Mettez en avant vos compétences techniques.'
+                },
+                elegant: {
+                    bg: '#ECF0F1',
+                    text: '#17202A',
+                    accent: '#E74C3C',
+                    border: '2px dashed',
+                    headerStyle: 'text-align: center; padding: 15px; background: #E74C3C; color: #FFFFFF; font-style: italic;',
+                    sectionStyle: 'margin-top: 15px; padding: 10px; background: #FFFFFF; border-radius: 5px;',
+                    advice: 'Convient aux postes de direction ou académiques. Privilégiez un ton formel et structuré.'
+                },
+                creatif: {
+                    bg: '#FFFFFF',
+                    text: '#2C3E50',
+                    accent: '#F1C40F',
+                    border: '3px double',
+                    headerStyle: 'padding: 12px; background: linear-gradient(45deg, #F1C40F, #E67E22); color: #FFFFFF; text-align: left;',
+                    sectionStyle: 'margin-top: 15px; padding: 10px; background: #F9E79F; border-radius: 8px;',
+                    advice: 'Idéal pour les designers ou artistes. Utilisez des descriptions vivantes et mettez en avant vos projets créatifs.'
+                },
+                minimaliste: {
+                    bg: '#FFFFFF',
+                    text: '#333333',
+                    accent: '#95A5A6',
+                    border: '1px solid',
+                    headerStyle: 'padding: 8px; background: #95A5A6; color: #FFFFFF; text-align: center; font-size: 10pt;',
+                    sectionStyle: 'margin-top: 10px; padding: 5px;',
+                    advice: 'Adapté à tous les secteurs. Priorisez la clarté et la simplicité dans vos descriptions.'
+                }
+            };
+
+            const sanitizeInput = (input) => {
+                if (typeof input !== 'string') return '';
+                return input.trim().replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"').replace(/'/g, '');
+            };
+
+            const handleChange = (e, index, section) => {
+                const { name, value } = e.target;
+                if (section === 'experiences' || section === 'formations' || section === 'projets' || section === 'certifications') {
+                    const updatedSection = [...formData[section]];
+                    updatedSection[index][name] = value;
+                    setFormData(prev => ({ ...prev, [section]: updatedSection }));
+                } else if (section === 'competences' || section === 'langues') {
+                    const updatedArray = [...formData[section]];
+                    updatedArray[index] = value;
+                    setFormData(prev => ({ ...prev, [section]: updatedArray }));
+                } else {
+                    setFormData(prev => ({ ...prev, [name]: value }));
+                }
+                validateField(name, value, section, index);
+            };
+
+            const validateField = (name, value, section, index) => {
+                const newErrors = { ...errors };
+                try {
+                    if (section === 'experiences' || section === 'formations' || section === 'projets' || section === 'certifications') {
+                        const key = `${section}_${index}_${name}`;
+                        if (['entreprise', 'etablissement', 'poste', 'diplome', 'nom', 'titre', 'organisme'].includes(name)) {
+                            if (!value) newErrors[key] = 'Ce champ est requis.';
+                            else if (value.length > 100) newErrors[key] = 'Ne peut pas dépasser 100 caractères.';
+                            else delete newErrors[key];
+                        } else if (name === 'description') {
+                            if (value.length > 500) newErrors[key] = 'Ne peut pas dépasser 500 caractères.';
+                            else delete newErrors[key];
+                        }
+                    } else if (section === 'competences' || section === 'langues') {
+                        const key = `${section}_${index}`;
+                        if (!value) newErrors[key] = 'Ce champ est requis.';
+                        else if (value.length > 50) newErrors[key] = 'Ne peut pas dépasser 50 caractères.';
+                        else delete newErrors[key];
+                    } else {
+                        switch (name) {
+                            case 'nom':
+                                if (!value) newErrors.nom = 'Le nom est requis.';
+                                else if (!/^[a-zA-Z\s]{1,100}$/.test(value)) newErrors.nom = 'Le nom ne peut contenir que des lettres et des espaces.';
+                                else delete newErrors.nom;
+                                break;
+                            case 'email':
+                                if (!value) newErrors.email = 'L’email est requis.';
+                                else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) newErrors.email = 'Adresse email invalide.';
+                                else delete newErrors.email;
+                                break;
+                            case 'telephone':
+                                if (value && !/^\+?\d{8,15}$/.test(value)) newErrors.telephone = 'Numéro de téléphone invalide.';
+                                else delete newErrors.telephone;
+                                break;
+                            case 'portfolio':
+                                if (value && !/^(https?:\/\/)?([\w-]+\.)+[\w-]+(\/[\w-./?%&=]*)?$/.test(value)) newErrors.portfolio = 'URL du portfolio invalide.';
+                                else delete newErrors.portfolio;
+                                break;
+                            case 'profil':
+                                if (value.length > 500) newErrors.profil = 'Le profil ne peut pas dépasser 500 caractères.';
+                                else delete newErrors.profil;
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                    setErrors(newErrors);
+                    const requiredFields = ['nom', 'email', 'experiences_0_entreprise', 'experiences_0_poste', 'formations_0_etablissement', 'formations_0_diplome', 'competences_0'];
+                    setIsFormValid(Object.keys(newErrors).length === 0 && requiredFields.every(key => {
+                        if (key.includes('experiences')) {
+                            const [, index, field] = key.split('_');
+                            return formData.experiences[index]?.[field];
+                        } else if (key.includes('formations')) {
+                            const [, index, field] = key.split('_');
+                            return formData.formations[index]?.[field];
+                        } else if (key.includes('competences')) {
+                            const [, index] = key.split('_');
+                            return formData.competences[index];
+                        }
+                        return formData[key];
+                    }));
+                } catch (err) {
+                    console.error(`Erreur dans validateField pour ${name}:`, err);
+                }
+            };
+
+            const addSection = (section) => {
+                if (section === 'experiences') {
+                    setFormData(prev => ({
+                        ...prev,
+                        experiences: [...prev.experiences, { entreprise: '', poste: '', dateDebut: '', dateFin: '', description: '' }]
+                    }));
+                } else if (section === 'formations') {
+                    setFormData(prev => ({
+                        ...prev,
+                        formations: [...prev.formations, { etablissement: '', diplome: '', date: '' }]
+                    }));
+                } else if (section === 'projets') {
+                    setFormData(prev => ({
+                        ...prev,
+                        projets: [...prev.projets, { nom: '', description: '', annee: '' }]
+                    }));
+                } else if (section === 'certifications') {
+                    setFormData(prev => ({
+                        ...prev,
+                        certifications: [...prev.certifications, { titre: '', organisme: '', date: '' }]
+                    }));
+                } else if (section === 'competences' || section === 'langues') {
+                    setFormData(prev => ({ ...prev, [section]: [...prev[section], ''] }));
+                }
+            };
+
+            const removeSection = (section, index) => {
+                if (section === 'experiences' && formData.experiences.length > 1) {
+                    setFormData(prev => ({
+                        ...prev,
+                        experiences: prev.experiences.filter((_, i) => i !== index)
+                    }));
+                } else if (section === 'formations' && formData.formations.length > 1) {
+                    setFormData(prev => ({
+                        ...prev,
+                        formations: prev.formations.filter((_, i) => i !== index)
+                    }));
+                } else if (section === 'projets' && formData.projets.length > 1) {
+                    setFormData(prev => ({
+                        ...prev,
+                        projets: prev.projets.filter((_, i) => i !== index)
+                    }));
+                } else if (section === 'certifications' && formData.certifications.length > 1) {
+                    setFormData(prev => ({
+                        ...prev,
+                        certifications: prev.certifications.filter((_, i) => i !== index)
+                    }));
+                } else if ((section === 'competences' || section === 'langues') && formData[section].length > 1) {
+                    setFormData(prev => ({
+                        ...prev,
+                        [section]: prev[section].filter((_, i) => i !== index)
+                    }));
+                }
+            };
+
+            const generatePreview = () => {
+                if (!isFormValid) return;
+                try {
+                    const template = templates[formData.theme];
+                    const layoutStyle = formData.layout === 'two-column' ? `
+                        display: grid;
+                        grid-template-columns: 1fr 1fr;
+                        gap: 20px;
+                    ` : `
+                        display: block;
+                    `;
+                    const cv = `
+                        <div style="font-family: '${formData.font}', sans-serif; background: ${template.bg}; color: ${template.text}; padding: 20px; ${template.border}: ${template.accent}; max-width: ${formData.layout === 'two-column' ? '800px' : '595px'}; margin: auto; font-size: 12pt;">
+                            <div style="${template.headerStyle}">
+                                <h1 style="font-size: 20pt; margin: 0;">${formData.nom.toUpperCase()}</h1>
+                                <p style="font-size: 10pt;">${formData.email} | ${formData.telephone || ''} | ${formData.adresse || ''} | ${formData.portfolio || ''}</p>
+                            </div>
+                            <div style="${layoutStyle}">
+                                ${formData.profil ? `
+                                    <div style="${template.sectionStyle}">
+                                        <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">Profil</h2>
+                                        <p style="line-height: 1.4;">${formData.profil}</p>
+                                    </div>` : ''}
+                                <div style="${template.sectionStyle}">
+                                    <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">Expériences Professionnelles</h2>
+                                    ${formData.experiences.map(exp => `
+                                        <div style="margin-bottom: 10px;">
+                                            <p style="font-weight: bold;">${exp.entreprise} - ${exp.poste}</p>
+                                            <p style="font-style: italic;">${exp.dateDebut} - ${exp.dateFin || 'Présent'}</p>
+                                            <p style="line-height: 1.4;">${exp.description || ''}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                <div style="${template.sectionStyle}">
+                                    <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">Formation</h2>
+                                    ${formData.formations.map(form => `
+                                        <div style="margin-bottom: 10px;">
+                                            <p style="font-weight: bold;">${form.etablissement} - ${form.diplome}</p>
+                                            <p style="font-style: italic;">${form.date}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                ${formData.projets.filter(p => p.nom).length > 0 ? `
+                                    <div style="${template.sectionStyle}">
+                                        <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">Projets</h2>
+                                        ${formData.projets.filter(p => p.nom).map(proj => `
+                                            <div style="margin-bottom: 10px;">
+                                                <p style="font-weight: bold;">${proj.nom}</p>
+                                                <p style="font-style: italic;">${proj.annee}</p>
+                                                <p style="line-height: 1.4;">${proj.description || ''}</p>
+                                            </div>
+                                        `).join('')}
+                                    </div>` : ''}
+                                ${formData.certifications.filter(c => c.titre).length > 0 ? `
+                                    <div style="${template.sectionStyle}">
+                                        <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">Certifications</h2>
+                                        ${formData.certifications.filter(c => c.titre).map(cert => `
+                                            <div style="margin-bottom: 10px;">
+                                                <p style="font-weight: bold;">${cert.titre} - ${cert.organisme}</p>
+                                                <p style="font-style: italic;">${cert.date}</p>
+                                            </div>
+                                        `).join('')}
+                                    </div>` : ''}
+                                <div style="${template.sectionStyle}">
+                                    <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">Compétences</h2>
+                                    <ul style="list-style-type: disc; padding-left: 20px;">
+                                        ${formData.competences.filter(c => c).map(comp => `<li>${comp}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                ${formData.langues.filter(l => l).length > 0 ? `
+                                    <div style="${template.sectionStyle}">
+                                        <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">Langues</h2>
+                                        <ul style="list-style-type: disc; padding-left: 20px;">
+                                            ${formData.langues.filter(l => l).map(lang => `<li>${lang}</li>`).join('')}
+                                        </ul>
+                                    </div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                    setPreview(cv);
+                } catch (err) {
+                    console.error('Erreur dans generatePreview:', err);
+                    setErrors(prev => ({ ...prev, preview: `Erreur lors de la génération de l'aperçu : ${err.message}` }));
+                }
+            };
+
+            const generatePDF = () => {
+                if (!isFormValid) return;
+                try {
+                    const doc = new jsPDF();
+                    const template = templates[formData.theme];
+                    const sanitizedFormData = {
+                        nom: sanitizeInput(formData.nom),
+                        email: sanitizeInput(formData.email),
+                        telephone: sanitizeInput(formData.telephone),
+                        adresse: sanitizeInput(formData.adresse),
+                        portfolio: sanitizeInput(formData.portfolio),
+                        profil: sanitizeInput(formData.profil),
+                        experiences: formData.experiences.map(exp => ({
+                            entreprise: sanitizeInput(exp.entreprise),
+                            poste: sanitizeInput(exp.poste),
+                            dateDebut: sanitizeInput(exp.dateDebut),
+                            dateFin: sanitizeInput(exp.dateFin),
+                            description: sanitizeInput(exp.description)
+                        })),
+                        formations: formData.formations.map(form => ({
+                            etablissement: sanitizeInput(form.etablissement),
+                            diplome: sanitizeInput(form.diplome),
+                            date: sanitizeInput(form.date)
+                        })),
+                        projets: formData.projets.map(proj => ({
+                            nom: sanitizeInput(proj.nom),
+                            description: sanitizeInput(proj.description),
+                            annee: sanitizeInput(proj.annee)
+                        })),
+                        certifications: formData.certifications.map(cert => ({
+                            titre: sanitizeInput(cert.titre),
+                            organisme: sanitizeInput(cert.organisme),
+                            date: sanitizeInput(cert.date)
+                        })),
+                        competences: formData.competences.map(comp => sanitizeInput(comp)),
+                        langues: formData.langues.map(lang => sanitizeInput(lang))
+                    };
+
+                    doc.setFont(formData.font === 'Roboto' || formData.font === 'Montserrat' ? 'helvetica' : formData.font === 'Open Sans' ? 'helvetica' : formData.font === 'Merriweather' || formData.font === 'Lora' ? 'times' : 'helvetica');
+                    doc.setFontSize(16);
+                    doc.setTextColor(template.accent);
+                    doc.text(sanitizedFormData.nom.toUpperCase(), 105, 20, { align: 'center' });
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`${sanitizedFormData.email} | ${sanitizedFormData.telephone || ''} | ${sanitizedFormData.adresse || ''} | ${sanitizedFormData.portfolio || ''}`, 105, 28, { align: 'center' });
+                    let y = 35;
+
+                    if (sanitizedFormData.profil) {
+                        doc.setFontSize(12);
+                        doc.setTextColor(template.accent);
+                        doc.text('Profil', 15, y);
+                        doc.line(15, y + 1, 45, y + 1);
+                        y += 5;
+                        doc.setFontSize(10);
+                        doc.setTextColor(template.text);
+                        doc.text(sanitizedFormData.profil, 15, y, { maxWidth: 180 });
+                        y += doc.splitTextToSize(sanitizedFormData.profil, 180).length * 4;
+                    }
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('Expériences Professionnelles', 15, y);
+                    doc.line(15, y + 1, 85, y + 1);
+                    y += 5;
+                    sanitizedFormData.experiences.forEach(exp => {
+                        doc.setFontSize(10);
+                        doc.setTextColor(template.text);
+                        doc.text(`${exp.entreprise} - ${exp.poste}`, 15, y);
+                        y += 5;
+                        doc.text(`${exp.dateDebut} - ${exp.dateFin || 'Présent'}`, 15, y);
+                        y += 5;
+                        if (exp.description) {
+                            doc.text(exp.description, 15, y, { maxWidth: 180 });
+                            y += doc.splitTextToSize(exp.description, 180).length * 4;
+                        }
+                        y += 3;
+                    });
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('Formation', 15, y);
+                    doc.line(15, y + 1, 50, y + 1);
+                    y += 5;
+                    sanitizedFormData.formations.forEach(form => {
+                        doc.setFontSize(10);
+                        doc.setTextColor(template.text);
+                        doc.text(`${form.etablissement} - ${form.diplome}`, 15, y);
+                        y += 5;
+                        doc.text(form.date, 15, y);
+                        y += 8;
+                    });
+
+                    if (sanitizedFormData.projets.filter(p => p.nom).length > 0) {
+                        y += 5;
+                        doc.setFontSize(12);
+                        doc.setTextColor(template.accent);
+                        doc.text('Projets', 15, y);
+                        doc.line(15, y + 1, 50, y + 1);
+                        y += 5;
+                        sanitizedFormData.projets.filter(p => p.nom).forEach(proj => {
+                            doc.setFontSize(10);
+                            doc.setTextColor(template.text);
+                            doc.text(proj.nom, 15, y);
+                            y += 5;
+                            doc.text(proj.annee, 15, y);
+                            y += 5;
+                            if (proj.description) {
+                                doc.text(proj.description, 15, y, { maxWidth: 180 });
+                                y += doc.splitTextToSize(proj.description, 180).length * 4;
+                            }
+                            y += 3;
+                        });
+                    }
+
+                    if (sanitizedFormData.certifications.filter(c => c.titre).length > 0) {
+                        y += 5;
+                        doc.setFontSize(12);
+                        doc.setTextColor(template.accent);
+                        doc.text('Certifications', 15, y);
+                        doc.line(15, y + 1, 60, y + 1);
+                        y += 5;
+                        sanitizedFormData.certifications.filter(c => c.titre).forEach(cert => {
+                            doc.setFontSize(10);
+                            doc.setTextColor(template.text);
+                            doc.text(`${cert.titre} - ${cert.organisme}`, 15, y);
+                            y += 5;
+                            doc.text(cert.date, 15, y);
+                            y += 8;
+                        });
+                    }
+
+                    y += 5;
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('Compétences', 15, y);
+                    doc.line(15, y + 1, 50, y + 1);
+                    y += 5;
+                    sanitizedFormData.competences.filter(c => c).forEach(comp => {
+                        doc.setFontSize(10);
+                        doc.setTextColor(template.text);
+                        doc.text(`• ${comp}`, 15, y);
+                        y += 5;
+                    });
+
+                    if (sanitizedFormData.langues.filter(l => l).length > 0) {
+                        y += 5;
+                        doc.setFontSize(12);
+                        doc.setTextColor(template.accent);
+                        doc.text('Langues', 15, y);
+                        doc.line(15, y + 1, 40, y + 1);
+                        y += 5;
+                        sanitizedFormData.langues.filter(l => l).forEach(lang => {
+                            doc.setFontSize(10);
+                            doc.setTextColor(template.text);
+                            doc.text(`• ${lang}`, 15, y);
+                            y += 5;
+                        });
+                    }
+
+                    doc.save(`CV_${sanitizedFormData.nom}.pdf`);
+                } catch (err) {
+                    console.error('Erreur dans generatePDF:', err);
+                    setErrors(prev => ({ ...prev, pdf: `Erreur lors de la génération du PDF : ${err.message}` }));
+                }
+            };
+
+            const generateDOCX = () => {
+                if (!isFormValid) return;
+                try {
+                    const { Document, Paragraph, TextRun, Packer } = window.docx;
+                    const template = templates[formData.theme];
+                    const sanitizedFormData = {
+                        nom: sanitizeInput(formData.nom),
+                        email: sanitizeInput(formData.email),
+                        telephone: sanitizeInput(formData.telephone),
+                        adresse: sanitizeInput(formData.adresse),
+                        portfolio: sanitizeInput(formData.portfolio),
+                        profil: sanitizeInput(formData.profil),
+                        experiences: formData.experiences.map(exp => ({
+                            entreprise: sanitizeInput(exp.entreprise),
+                            poste: sanitizeInput(exp.poste),
+                            dateDebut: sanitizeInput(exp.dateDebut),
+                            dateFin: sanitizeInput(exp.dateFin),
+                            description: sanitizeInput(exp.description)
+                        })),
+                        formations: formData.formations.map(form => ({
+                            etablissement: sanitizeInput(form.etablissement),
+                            diplome: sanitizeInput(form.diplome),
+                            date: sanitizeInput(form.date)
+                        })),
+                        projets: formData.projets.map(proj => ({
+                            nom: sanitizeInput(proj.nom),
+                            description: sanitizeInput(proj.description),
+                            annee: sanitizeInput(proj.annee)
+                        })),
+                        certifications: formData.certifications.map(cert => ({
+                            titre: sanitizeInput(cert.titre),
+                            organisme: sanitizeInput(cert.organisme),
+                            date: sanitizeInput(cert.date)
+                        })),
+                        competences: formData.competences.map(comp => sanitizeInput(comp)),
+                        langues: formData.langues.map(lang => sanitizeInput(lang))
+                    };
+
+                    const doc = new Document({
+                        sections: [{
+                            properties: {},
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.nom.toUpperCase(),
+                                            bold: true,
+                                            size: 32,
+                                            color: template.accent
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `${sanitizedFormData.email} | ${sanitizedFormData.telephone || ''} | ${sanitizedFormData.adresse || ''} | ${sanitizedFormData.portfolio || ''}`,
+                                            size: 20
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                sanitizedFormData.profil && new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Profil',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                sanitizedFormData.profil && new Paragraph({
+                                    children: [new TextRun({ text: sanitizedFormData.profil, size: 20 })]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Expériences Professionnelles',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                ...sanitizedFormData.experiences.flatMap(exp => [
+                                    new Paragraph({
+                                        children: [
+                                            new TextRun({
+                                                text: `${exp.entreprise} - ${exp.poste}`,
+                                                bold: true,
+                                                size: 20
+                                            })
+                                        ]
+                                    }),
+                                    new Paragraph({
+                                        children: [
+                                            new TextRun({
+                                                text: `${exp.dateDebut} - ${exp.dateFin || 'Présent'}`,
+                                                italics: true,
+                                                size: 20
+                                            })
+                                        ]
+                                    }),
+                                    exp.description && new Paragraph({
+                                        children: [new TextRun({ text: exp.description, size: 20 })]
+                                    }),
+                                    new Paragraph({ children: [new TextRun({ text: '\n' })] })
+                                ]),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Formation',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                ...sanitizedFormData.formations.flatMap(form => [
+                                    new Paragraph({
+                                        children: [
+                                            new TextRun({
+                                                text: `${form.etablissement} - ${form.diplome}`,
+                                                bold: true,
+                                                size: 20
+                                            })
+                                        ]
+                                    }),
+                                    new Paragraph({
+                                        children: [new TextRun({ text: form.date, italics: true, size: 20 })]
+                                    }),
+                                    new Paragraph({ children: [new TextRun({ text: '\n' })] })
+                                ]),
+                                sanitizedFormData.projets.filter(p => p.nom).length > 0 && new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Projets',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                ...sanitizedFormData.projets.filter(p => p.nom).flatMap(proj => [
+                                    new Paragraph({
+                                        children: [
+                                            new TextRun({
+                                                text: proj.nom,
+                                                bold: true,
+                                                size: 20
+                                            })
+                                        ]
+                                    }),
+                                    new Paragraph({
+                                        children: [new TextRun({ text: proj.annee, italics: true, size: 20 })]
+                                    }),
+                                    proj.description && new Paragraph({
+                                        children: [new TextRun({ text: proj.description, size: 20 })]
+                                    }),
+                                    new Paragraph({ children: [new TextRun({ text: '\n' })] })
+                                ]),
+                                sanitizedFormData.certifications.filter(c => c.titre).length > 0 && new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Certifications',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                ...sanitizedFormData.certifications.filter(c => c.titre).flatMap(cert => [
+                                    new Paragraph({
+                                        children: [
+                                            new TextRun({
+                                                text: `${cert.titre} - ${cert.organisme}`,
+                                                bold: true,
+                                                size: 20
+                                            })
+                                        ]
+                                    }),
+                                    new Paragraph({
+                                        children: [new TextRun({ text: cert.date, italics: true, size: 20 })]
+                                    }),
+                                    new Paragraph({ children: [new TextRun({ text: '\n' })] })
+                                ]),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Compétences',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                ...sanitizedFormData.competences.filter(c => c).map(comp => new Paragraph({
+                                    children: [new TextRun({ text: `• ${comp}`, size: 20 })]
+                                })),
+                                sanitizedFormData.langues.filter(l => l).length > 0 && new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                sanitizedFormData.langues.filter(l => l).length > 0 && new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Langues',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                ...sanitizedFormData.langues.filter(l => l).map(lang => new Paragraph({
+                                    children: [new TextRun({ text: `• ${lang}`, size: 20 })]
+                                }))
+                            ].filter(Boolean)
+                        }]
+                    });
+
+                    Packer.toBlob(doc).then(blob => {
+                        saveAs(blob, `CV_${sanitizedFormData.nom}.docx`);
+                    });
+                } catch (err) {
+                    console.error('Erreur dans generateDOCX:', err);
+                    setErrors(prev => ({ ...prev, docx: `Erreur lors de la génération du DOCX : ${err.message}` }));
+                }
+            };
+
+            const countWords = (text) => {
+                return text.split(/\s+/).filter(word => word.length > 0).length;
+            };
+
+            const resetForm = () => {
+                if (window.confirm('Voulez-vous réinitialiser le formulaire ? Toutes les données seront perdues.')) {
+                    setFormData({
+                        nom: '',
+                        email: '',
+                        telephone: '',
+                        adresse: '',
+                        portfolio: '',
+                        profil: '',
+                        experiences: [{ entreprise: '', poste: '', dateDebut: '', dateFin: '', description: '' }],
+                        formations: [{ etablissement: '', diplome: '', date: '' }],
+                        projets: [{ nom: '', description: '', annee: '' }],
+                        certifications: [{ titre: '', organisme: '', date: '' }],
+                        competences: [''],
+                        langues: [''],
+                        theme: 'classique',
+                        font: 'Roboto',
+                        layout: 'one-column'
+                    });
+                    setErrors({});
+                    setPreview('');
+                    setIsFormValid(false);
+                }
+            };
+
+            useEffect(() => {
+                try {
+                    Object.keys(formData).forEach(key => {
+                        if (['experiences', 'formations', 'projets', 'certifications'].includes(key)) {
+                            formData[key].forEach((item, index) => {
+                                Object.keys(item).forEach(field => validateField(field, item[field], key, index));
+                            });
+                        } else if (key === 'competences' || key === 'langues') {
+                            formData[key].forEach((item, index) => validateField(key, item, key, index));
+                        } else {
+                            validateField(key, formData[key]);
+                        }
+                    });
+                    if (isFormValid) generatePreview();
+                } catch (err) {
+                    console.error('Erreur dans useEffect:', err);
+                }
+            }, [formData, isFormValid]);
+
+            return (
+                <div className="min-h-screen bg-gray-100 py-10 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-6">Générateur de CV Professionnel</h1>
+                            {Object.values(errors).map((error, index) => (
+                                <p key={index} className="text-red-500 mb-2 text-sm">{error}</p>
+                            ))}
+                            <div className="space-y-6">
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Informations Personnelles</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Nom <span className="text-red-500">*</span></label>
+                                            <input type="text" name="nom" value={formData.nom} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Email <span className="text-red-500">*</span></label>
+                                            <input type="email" name="email" value={formData.email} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Téléphone</label>
+                                            <input type="text" name="telephone" value={formData.telephone} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Adresse</label>
+                                            <input type="text" name="adresse" value={formData.adresse} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700">Portfolio/Site Web</label>
+                                            <input type="text" name="portfolio" value={formData.portfolio} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="https://example.com" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Profil</label>
+                                    <textarea name="profil" value={formData.profil} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="3"></textarea>
+                                    <p className="text-sm text-gray-500 mt-1">Mots: {countWords(formData.profil)}</p>
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-2">Expériences Professionnelles <span className="text-red-500">*</span></h3>
+                                    {formData.experiences.map((exp, index) => (
+                                        <div key={index} className="border p-4 mb-4 rounded-md">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Entreprise</label>
+                                                    <input type="text" name="entreprise" value={exp.entreprise} onChange={(e) => handleChange(e, index, 'experiences')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Poste</label>
+                                                    <input type="text" name="poste" value={exp.poste} onChange={(e) => handleChange(e, index, 'experiences')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Date de début</label>
+                                                    <input type="text" name="dateDebut" value={exp.dateDebut} onChange={(e) => handleChange(e, index, 'experiences')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="MM/YYYY" />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Date de fin</label>
+                                                    <input type="text" name="dateFin" value={exp.dateFin} onChange={(e) => handleChange(e, index, 'experiences')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="MM/YYYY ou Présent" />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <label className="block text-sm font-medium text-gray-700">Description</label>
+                                                    <textarea name="description" value={exp.description} onChange={(e) => handleChange(e, index, 'experiences')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="3"></textarea>
+                                                    <p className="text-sm text-gray-500 mt-1">Mots: {countWords(exp.description)}</p>
+                                                </div>
+                                            </div>
+                                            {formData.experiences.length > 1 && (
+                                                <button onClick={() => removeSection('experiences', index)} className="mt-2 text-red-600 hover:text-red-800">Supprimer</button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    <button onClick={() => addSection('experiences')} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">Ajouter une expérience</button>
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-2">Formations <span className="text-red-500">*</span></h3>
+                                    {formData.formations.map((form, index) => (
+                                        <div key={index} className="border p-4 mb-4 rounded-md">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Établissement</label>
+                                                    <input type="text" name="etablissement" value={form.etablissement} onChange={(e) => handleChange(e, index, 'formations')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Diplôme</label>
+                                                    <input type="text" name="diplome" value={form.diplome} onChange={(e) => handleChange(e, index, 'formations')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <label className="block text-sm font-medium text-gray-700">Date</label>
+                                                    <input type="text" name="date" value={form.date} onChange={(e) => handleChange(e, index, 'formations')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="MM/YYYY" />
+                                                </div>
+                                            </div>
+                                            {formData.formations.length > 1 && (
+                                                <button onClick={() => removeSection('formations', index)} className="mt-2 text-red-600 hover:text-red-800">Supprimer</button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    <button onClick={() => addSection('formations')} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">Ajouter une formation</button>
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-2">Projets</h3>
+                                    {formData.projets.map((proj, index) => (
+                                        <div key={index} className="border p-4 mb-4 rounded-md">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Nom du projet</label>
+                                                    <input type="text" name="nom" value={proj.nom} onChange={(e) => handleChange(e, index, 'projets')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Année</label>
+                                                    <input type="text" name="annee" value={proj.annee} onChange={(e) => handleChange(e, index, 'projets')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="YYYY" />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <label className="block text-sm font-medium text-gray-700">Description</label>
+                                                    <textarea name="description" value={proj.description} onChange={(e) => handleChange(e, index, 'projets')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="3"></textarea>
+                                                    <p className="text-sm text-gray-500 mt-1">Mots: {countWords(proj.description)}</p>
+                                                </div>
+                                            </div>
+                                            {formData.projets.length > 1 && (
+                                                <button onClick={() => removeSection('projets', index)} className="mt-2 text-red-600 hover:text-red-800">Supprimer</button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    <button onClick={() => addSection('projets')} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">Ajouter un projet</button>
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-2">Certifications</h3>
+                                    {formData.certifications.map((cert, index) => (
+                                        <div key={index} className="border p-4 mb-4 rounded-md">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Titre</label>
+                                                    <input type="text" name="titre" value={cert.titre} onChange={(e) => handleChange(e, index, 'certifications')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-sm font-medium text-gray-700">Organisme</label>
+                                                    <input type="text" name="organisme" value={cert.organisme} onChange={(e) => handleChange(e, index, 'certifications')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <label className="block text-sm font-medium text-gray-700">Date</label>
+                                                    <input type="text" name="date" value={cert.date} onChange={(e) => handleChange(e, index, 'certifications')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="MM/YYYY" />
+                                                </div>
+                                            </div>
+                                            {formData.certifications.length > 1 && (
+                                                <button onClick={() => removeSection('certifications', index)} className="mt-2 text-red-600 hover:text-red-800">Supprimer</button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    <button onClick={() => addSection('certifications')} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">Ajouter une certification</button>
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-2">Compétences <span className="text-red-500">*</span></h3>
+                                    {formData.competences.map((comp, index) => (
+                                        <div key={index} className="flex items-center mb-2">
+                                            <input type="text" value={comp} onChange={(e) => handleChange(e, index, 'competences')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                            {formData.competences.length > 1 && (
+                                                <button onClick={() => removeSection('competences', index)} className="ml-2 text-red-600 hover:text-red-800"><i className="fas fa-trash"></i></button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    <button onClick={() => addSection('competences')} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">Ajouter une compétence</button>
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-2">Langues</h3>
+                                    {formData.langues.map((lang, index) => (
+                                        <div key={index} className="flex items-center mb-2">
+                                            <input type="text" value={lang} onChange={(e) => handleChange(e, index, 'langues')} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                            {formData.langues.length > 1 && (
+                                                <button onClick={() => removeSection('langues', index)} className="ml-2 text-red-600 hover:text-red-800"><i className="fas fa-trash"></i></button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    <button onClick={() => addSection('langues')} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">Ajouter une langue</button>
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-2">Personnalisation</h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Template</label>
+                                            <select name="theme" value={formData.theme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="classique">Classique</option>
+                                                <option value="moderne">Moderne</option>
+                                                <option value="elegant">Élégant</option>
+                                                <option value="creatif">Créatif</option>
+                                                <option value="minimaliste">Minimaliste</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Police</label>
+                                            <select name="font" value={formData.font} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="Roboto">Roboto</option>
+                                                <option value="Open Sans">Open Sans</option>
+                                                <option value="Merriweather">Merriweather</option>
+                                                <option value="Montserrat">Montserrat</option>
+                                                <option value="Lora">Lora</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Mise en page</label>
+                                            <select name="layout" value={formData.layout} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="one-column">Une colonne</option>
+                                                <option value="two-column">Deux colonnes</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                    <button onClick={generatePreview} disabled={!isFormValid} className={`bg-indigo-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'}`}>Prévisualiser</button>
+                                    <button onClick={generatePDF} disabled={!isFormValid} className={`bg-green-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-700'}`}>Télécharger PDF</button>
+                                    <button onClick={generateDOCX} disabled={!isFormValid} className={`bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}>Télécharger DOCX</button>
+                                </div>
+                                <button onClick={resetForm} className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200 w-full">Réinitialiser le formulaire</button>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Aperçu</h2>
+                            <div className="flex flex-col gap-4">
+                                <div className="overflow-auto max-h-[60vh] bg-white border border-gray-200 rounded-lg p-4">
+                                    <div dangerouslySetInnerHTML={{ __html: preview }} />
+                                </div>
+                                <div className="bg-gray-50 p-4 rounded-lg shadow-inner" style={{ borderLeft: `4px solid ${templates[formData.theme].accent}` }}>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Template sélectionné : <span className="font-bold capitalize">{formData.theme}</span></p>
+                                    <div className="w-8 h-4 mb-2" style={{ backgroundColor: templates[formData.theme].accent }}></div>
+                                    <p className="text-sm text-gray-600 mb-2">Police sélectionnée : <span className="font-bold">{formData.font}</span></p>
+                                    <p className="text-sm text-gray-600 mb-4">Mise en page : <span className="font-bold">{formData.layout === 'one-column' ? 'Une colonne' : 'Deux colonnes'}</span></p>
+                                    <p className="text-sm mb-4" style={{ fontFamily: formData.font, fontSize: '14px' }}>Exemple de texte : Voici à quoi ressemble votre police.</p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Statistiques</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Nombre de mots total : <span className="font-bold">{preview ? countWords(preview.replace(/<[^>]+>/g, '')) : 0}</span></p>
+                                    <p className="text-sm text-gray-600 mb-4">Nombre de sections : <span className="font-bold">{['profil', 'experiences', 'formations', 'projets', 'certifications', 'competences', 'langues'].filter(s => formData[s] && (Array.isArray(formData[s]) ? formData[s].filter(item => Object.values(item).some(v => v) || item).length > 0 : formData[s])).length}</span></p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Conseils pour le template {formData.theme}</h3>
+                                    <p className="text-sm text-gray-600 mb-4">{templates[formData.theme].advice}</p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Conseils généraux</h3>
+                                    <ul className="text-sm text-gray-600 list-none pl-0 mb-4">
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Adaptez votre CV au poste visé en mettant en avant les compétences pertinentes.
+                                        </li>
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Utilisez des verbes d’action (ex. : diriger, développer, optimiser) dans vos descriptions.
+                                        </li>
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Ajoutez des certifications récentes pour renforcer votre crédibilité.
+                                        </li>
+                                        <li className="flex items-start">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Vérifiez l’orthographe et la grammaire pour un rendu professionnel.
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        try {
+            const rootElement = document.getElementById('root');
+            if (rootElement) {
+                const root = createRoot(rootElement);
+                root.render(
+                    <ErrorBoundary>
+                        <App />
+                    </ErrorBoundary>
+                );
+            } else {
+                console.error("L'élément root n'a pas été trouvé.");
+            }
+        } catch (err) {
+            console.error("Erreur lors du rendu de l'application :", err);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur de Cahier des Charges Technique - EPL E.FRA.TO</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@7.1.1/build/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto&family=Open+Sans&family=Merriweather&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel" data-presets="react">
+        const { useState, useEffect } = React;
+        const { createRoot } = ReactDOM;
+        const { jsPDF } = window.jspdf;
+
+        class ErrorBoundary extends React.Component {
+            state = { hasError: false, error: null };
+            static getDerivedStateFromError(error) {
+                return { hasError: true, error };
+            }
+            render() {
+                if (this.state.hasError) {
+                    return (
+                        <div className="p-4 bg-red-100 text-red-700 rounded">
+                            <h2>Une erreur est survenue :</h2>
+                            <pre>{this.state.error && this.state.error.toString()}</pre>
+                            <p>Veuillez vérifier les données saisies ou recharger la page.</p>
+                        </div>
+                    );
+                }
+                return this.props.children;
+            }
+        }
+
+        const App = () => {
+            const [formData, setFormData] = useState({
+                titre: '',
+                client: '',
+                redacteur: '',
+                date: '',
+                contexte: '',
+                architecture: '',
+                materiel: '',
+                logiciels: '',
+                langages: '',
+                frameworks: '',
+                basesDeDonnees: '',
+                performance: '',
+                securite: '',
+                compatibilite: '',
+                normes: '',
+                contraintes: '',
+                testsUnitaires: '',
+                testsIntegration: '',
+                testsCharge: '',
+                livrables: '',
+                equipe: '',
+                calendrier: '',
+                theme: 'classique',
+                font: 'Roboto'
+            });
+            const [preview, setPreview] = useState('');
+            const [errors, setErrors] = useState({});
+            const [isFormValid, setIsFormValid] = useState(false);
+
+            const templates = {
+                classique: {
+                    bg: '#FFFFFF',
+                    text: '#000000',
+                    accent: '#2E4053',
+                    border: '2px solid',
+                    headerStyle: 'text-align: center; padding: 10px; background: #2E4053; color: #FFFFFF;'
+                },
+                moderne: {
+                    bg: '#F8F9F9',
+                    text: '#1C2526',
+                    accent: '#3498DB',
+                    border: '1px solid',
+                    headerStyle: 'padding: 10px; background: #3498DB; color: #FFFFFF; border-radius: 5px;'
+                },
+                minimaliste: {
+                    bg: '#FFFFFF',
+                    text: '#333333',
+                    accent: '#95A5A6',
+                    border: '1px solid',
+                    headerStyle: 'padding: 8px; background: #95A5A6; color: #FFFFFF; text-align: center; font-size: 10pt;'
+                }
+            };
+
+            const sanitizeInput = (input) => {
+                if (typeof input !== 'string') return '';
+                return input.trim().replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"').replace(/'/g, '');
+            };
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+                validateField(name, value);
+            };
+
+            const validateField = (name, value) => {
+                const newErrors = { ...errors };
+                try {
+                    switch (name) {
+                        case 'titre':
+                        case 'client':
+                        case 'contexte':
+                        case 'architecture':
+                            if (!value) newErrors[name] = 'Ce champ est requis.';
+                            else if (value.length > 500) newErrors[name] = 'Ne peut pas dépasser 500 caractères.';
+                            else delete newErrors[name];
+                            break;
+                        case 'redacteur':
+                        case 'date':
+                        case 'materiel':
+                        case 'logiciels':
+                        case 'langages':
+                        case 'frameworks':
+                        case 'basesDeDonnees':
+                        case 'performance':
+                        case 'securite':
+                        case 'compatibilite':
+                        case 'normes':
+                        case 'contraintes':
+                        case 'testsUnitaires':
+                        case 'testsIntegration':
+                        case 'testsCharge':
+                        case 'livrables':
+                        case 'equipe':
+                        case 'calendrier':
+                            if (value && value.length > 500) newErrors[name] = 'Ne peut pas dépasser 500 caractères.';
+                            else delete newErrors[name];
+                            break;
+                        default:
+                            break;
+                    }
+                    setErrors(newErrors);
+                    const requiredFields = ['titre', 'client', 'contexte', 'architecture'];
+                    setIsFormValid(Object.keys(newErrors).length === 0 && requiredFields.every(key => formData[key]));
+                } catch (err) {
+                    console.error(`Erreur dans validateField pour ${name}:`, err);
+                }
+            };
+
+            const generatePreview = () => {
+                if (!isFormValid) return;
+                try {
+                    const template = templates[formData.theme];
+                    const cdc = `
+                        <div style="font-family: '${formData.font}', sans-serif; background: ${template.bg}; color: ${template.text}; padding: 20px; ${template.border}: ${template.accent}; max-width: 595px; margin: auto; font-size: 12pt;">
+                            <div style="${template.headerStyle}">
+                                <h1 style="font-size: 20pt; margin: 0;">Cahier des Charges Technique</h1>
+                                <p style="font-size: 10pt;">${formData.titre}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">1. Identification du projet</h2>
+                                <p><strong>Client :</strong> ${formData.client}</p>
+                                <p><strong>Rédacteur :</strong> ${formData.redacteur || '[Nom]'}</p>
+                                <p><strong>Date :</strong> ${formData.date || '[Date]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">2. Contexte technique</h2>
+                                <p>${formData.contexte}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">3. Architecture technique</h2>
+                                <p>${formData.architecture}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">4. Spécifications techniques</h2>
+                                <p><strong>Matériel :</strong> ${formData.materiel || '[Aucun]'}</p>
+                                <p><strong>Logiciels :</strong> ${formData.logiciels || '[Aucun]'}</p>
+                                <p><strong>Langages :</strong> ${formData.langages || '[Aucun]'}</p>
+                                <p><strong>Frameworks :</strong> ${formData.frameworks || '[Aucun]'}</p>
+                                <p><strong>Bases de données :</strong> ${formData.basesDeDonnees || '[Aucune]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">5. Exigences de performance</h2>
+                                <p>${formData.performance || '[Aucune]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">6. Exigences de sécurité</h2>
+                                <p>${formData.securite || '[Aucune]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">7. Contraintes techniques</h2>
+                                <p><strong>Compatibilité :</strong> ${formData.compatibilite || '[Aucune]'}</p>
+                                <p><strong>Normes :</strong> ${formData.normes || '[Aucune]'}</p>
+                                <p><strong>Autres contraintes :</strong> ${formData.contraintes || '[Aucune]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">8. Plan de test</h2>
+                                <p><strong>Tests unitaires :</strong> ${formData.testsUnitaires || '[Aucun]'}</p>
+                                <p><strong>Tests d’intégration :</strong> ${formData.testsIntegration || '[Aucun]'}</p>
+                                <p><strong>Tests de charge :</strong> ${formData.testsCharge || '[Aucun]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">9. Livrables techniques</h2>
+                                <p>${formData.livrables || '[Aucun]'}</p>
+                            </div>
+                            <div style="margin-top: 15px;">
+                                <h2 style="font-size: 14pt; color: ${template.accent}; border-bottom: 1px solid ${template.accent};">10. Organisation technique</h2>
+                                <p><strong>Équipe technique :</strong> ${formData.equipe || '[Rôles]'}</p>
+                                <p><strong>Calendrier prévisionnel :</strong> ${formData.calendrier || '[Planning]'}</p>
+                            </div>
+                        </div>
+                    `;
+                    setPreview(cdc);
+                } catch (err) {
+                    console.error('Erreur dans generatePreview:', err);
+                    setErrors(prev => ({ ...prev, preview: `Erreur lors de la génération de l'aperçu : ${err.message}` }));
+                }
+            };
+
+            const generatePDF = () => {
+                if (!isFormValid) return;
+                try {
+                    const doc = new jsPDF();
+                    const template = templates[formData.theme];
+                    const sanitizedFormData = {
+                        titre: sanitizeInput(formData.titre),
+                        client: sanitizeInput(formData.client),
+                        redacteur: sanitizeInput(formData.redacteur),
+                        date: sanitizeInput(formData.date),
+                        contexte: sanitizeInput(formData.contexte),
+                        architecture: sanitizeInput(formData.architecture),
+                        materiel: sanitizeInput(formData.materiel),
+                        logiciels: sanitizeInput(formData.logiciels),
+                        langages: sanitizeInput(formData.langages),
+                        frameworks: sanitizeInput(formData.frameworks),
+                        basesDeDonnees: sanitizeInput(formData.basesDeDonnees),
+                        performance: sanitizeInput(formData.performance),
+                        securite: sanitizeInput(formData.securite),
+                        compatibilite: sanitizeInput(formData.compatibilite),
+                        normes: sanitizeInput(formData.normes),
+                        contraintes: sanitizeInput(formData.contraintes),
+                        testsUnitaires: sanitizeInput(formData.testsUnitaires),
+                        testsIntegration: sanitizeInput(formData.testsIntegration),
+                        testsCharge: sanitizeInput(formData.testsCharge),
+                        livrables: sanitizeInput(formData.livrables),
+                        equipe: sanitizeInput(formData.equipe),
+                        calendrier: sanitizeInput(formData.calendrier)
+                    };
+
+                    doc.setFont(formData.font === 'Roboto' || formData.font === 'Open Sans' ? 'helvetica' : 'times');
+                    doc.setFontSize(16);
+                    doc.setTextColor(template.accent);
+                    doc.text('Cahier des Charges Technique', 105, 20, { align: 'center' });
+                    doc.setFontSize(12);
+                    doc.text(sanitizedFormData.titre, 105, 28, { align: 'center' });
+                    let y = 35;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('1. Identification du projet', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Client : ${sanitizedFormData.client}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Rédacteur : ${sanitizedFormData.redacteur || '[Nom]'}`, 15, y, { maxWidth: 180 });
+                    y += 5;
+                    doc.text(`Date : ${sanitizedFormData.date || '[Date]'}`, 15, y, { maxWidth: 180 });
+                    y += 10;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('2. Contexte technique', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(sanitizedFormData.contexte, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(sanitizedFormData.contexte, 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('3. Architecture technique', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(sanitizedFormData.architecture, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(sanitizedFormData.architecture, 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('4. Spécifications techniques', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Matériel : ${sanitizedFormData.materiel || '[Aucun]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Matériel : ${sanitizedFormData.materiel || '[Aucun]'}`, 180).length * 4;
+                    doc.text(`Logiciels : ${sanitizedFormData.logiciels || '[Aucun]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Logiciels : ${sanitizedFormData.logiciels || '[Aucun]'}`, 180).length * 4;
+                    doc.text(`Langages : ${sanitizedFormData.langages || '[Aucun]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Langages : ${sanitizedFormData.langages || '[Aucun]'}`, 180).length * 4;
+                    doc.text(`Frameworks : ${sanitizedFormData.frameworks || '[Aucun]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Frameworks : ${sanitizedFormData.frameworks || '[Aucun]'}`, 180).length * 4;
+                    doc.text(`Bases de données : ${sanitizedFormData.basesDeDonnees || '[Aucune]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Bases de données : ${sanitizedFormData.basesDeDonnees || '[Aucune]'}`, 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('5. Exigences de performance', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(sanitizedFormData.performance || '[Aucune]', 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(sanitizedFormData.performance || '[Aucune]', 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('6. Exigences de sécurité', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(sanitizedFormData.securite || '[Aucune]', 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(sanitizedFormData.securite || '[Aucune]', 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('7. Contraintes techniques', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Compatibilité : ${sanitizedFormData.compatibilite || '[Aucune]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Compatibilité : ${sanitizedFormData.compatibilite || '[Aucune]'}`, 180).length * 4;
+                    doc.text(`Normes : ${sanitizedFormData.normes || '[Aucune]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Normes : ${sanitizedFormData.normes || '[Aucune]'}`, 180).length * 4;
+                    doc.text(`Autres contraintes : ${sanitizedFormData.contraintes || '[Aucune]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Autres contraintes : ${sanitizedFormData.contraintes || '[Aucune]'}`, 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('8. Plan de test', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Tests unitaires : ${sanitizedFormData.testsUnitaires || '[Aucun]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Tests unitaires : ${sanitizedFormData.testsUnitaires || '[Aucun]'}`, 180).length * 4;
+                    doc.text(`Tests d’intégration : ${sanitizedFormData.testsIntegration || '[Aucun]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Tests d’intégration : ${sanitizedFormData.testsIntegration || '[Aucun]'}`, 180).length * 4;
+                    doc.text(`Tests de charge : ${sanitizedFormData.testsCharge || '[Aucun]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Tests de charge : ${sanitizedFormData.testsCharge || '[Aucun]'}`, 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('9. Livrables techniques', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(sanitizedFormData.livrables || '[Aucun]', 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(sanitizedFormData.livrables || '[Aucun]', 180).length * 4;
+                    y += 5;
+
+                    doc.setFontSize(12);
+                    doc.setTextColor(template.accent);
+                    doc.text('10. Organisation technique', 15, y);
+                    doc.line(15, y + 1, 60, y + 1);
+                    y += 5;
+                    doc.setFontSize(10);
+                    doc.setTextColor(template.text);
+                    doc.text(`Équipe technique : ${sanitizedFormData.equipe || '[Rôles]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Équipe technique : ${sanitizedFormData.equipe || '[Rôles]'}`, 180).length * 4;
+                    doc.text(`Calendrier prévisionnel : ${sanitizedFormData.calendrier || '[Planning]'}`, 15, y, { maxWidth: 180 });
+                    y += doc.splitTextToSize(`Calendrier prévisionnel : ${sanitizedFormData.calendrier || '[Planning]'}`, 180).length * 4;
+
+                    doc.save(`Cahier_des_Charges_Technique_${sanitizedFormData.titre}.pdf`);
+                } catch (err) {
+                    console.error('Erreur dans generatePDF:', err);
+                    setErrors(prev => ({ ...prev, pdf: `Erreur lors de la génération du PDF : ${err.message}` }));
+                }
+            };
+
+            const generateDOCX = () => {
+                if (!isFormValid) return;
+                try {
+                    const { Document, Paragraph, TextRun, Packer } = window.docx;
+                    const template = templates[formData.theme];
+                    const sanitizedFormData = {
+                        titre: sanitizeInput(formData.titre),
+                        client: sanitizeInput(formData.client),
+                        redacteur: sanitizeInput(formData.redacteur),
+                        date: sanitizeInput(formData.date),
+                        contexte: sanitizeInput(formData.contexte),
+                        architecture: sanitizeInput(formData.architecture),
+                        materiel: sanitizeInput(formData.materiel),
+                        logiciels: sanitizeInput(formData.logiciels),
+                        langages: sanitizeInput(formData.langages),
+                        frameworks: sanitizeInput(formData.frameworks),
+                        basesDeDonnees: sanitizeInput(formData.basesDeDonnees),
+                        performance: sanitizeInput(formData.performance),
+                        securite: sanitizeInput(formData.securite),
+                        compatibilite: sanitizeInput(formData.compatibilite),
+                        normes: sanitizeInput(formData.normes),
+                        contraintes: sanitizeInput(formData.contraintes),
+                        testsUnitaires: sanitizeInput(formData.testsUnitaires),
+                        testsIntegration: sanitizeInput(formData.testsIntegration),
+                        testsCharge: sanitizeInput(formData.testsCharge),
+                        livrables: sanitizeInput(formData.livrables),
+                        equipe: sanitizeInput(formData.equipe),
+                        calendrier: sanitizeInput(formData.calendrier)
+                    };
+
+                    const doc = new Document({
+                        sections: [{
+                            properties: {},
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: 'Cahier des Charges Technique',
+                                            bold: true,
+                                            size: 32,
+                                            color: template.accent
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.titre,
+                                            size: 24
+                                        })
+                                    ],
+                                    alignment: 'center'
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '1. Identification du projet',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Client : ${sanitizedFormData.client}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Rédacteur : ${sanitizedFormData.redacteur || '[Nom]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Date : ${sanitizedFormData.date || '[Date]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '2. Contexte technique',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.contexte,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '3. Architecture technique',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.architecture,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '4. Spécifications techniques',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Matériel : ${sanitizedFormData.materiel || '[Aucun]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Logiciels : ${sanitizedFormData.logiciels || '[Aucun]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Langages : ${sanitizedFormData.langages || '[Aucun]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Frameworks : ${sanitizedFormData.frameworks || '[Aucun]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Bases de données : ${sanitizedFormData.basesDeDonnees || '[Aucune]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '5. Exigences de performance',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.performance || '[Aucune]',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '6. Exigences de sécurité',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.securite || '[Aucune]',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '7. Contraintes techniques',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Compatibilité : ${sanitizedFormData.compatibilite || '[Aucune]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Normes : ${sanitizedFormData.normes || '[Aucune]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Autres contraintes : ${sanitizedFormData.contraintes || '[Aucune]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '8. Plan de test',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Tests unitaires : ${sanitizedFormData.testsUnitaires || '[Aucun]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Tests d’intégration : ${sanitizedFormData.testsIntegration || '[Aucun]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Tests de charge : ${sanitizedFormData.testsCharge || '[Aucun]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '9. Livrables techniques',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: sanitizedFormData.livrables || '[Aucun]',
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ children: [new TextRun({ text: '\n' })] }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: '10. Organisation technique',
+                                            bold: true,
+                                            size: 24,
+                                            color: template.accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Équipe technique : ${sanitizedFormData.equipe || '[Rôles]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Calendrier prévisionnel : ${sanitizedFormData.calendrier || '[Planning]'}`,
+                                            size: 20
+                                        })
+                                    ]
+                                })
+                            ].filter(Boolean)
+                        }]
+                    });
+
+                    Packer.toBlob(doc).then(blob => {
+                        saveAs(blob, `Cahier_des_Charges_Technique_${sanitizedFormData.titre}.docx`);
+                    });
+                } catch (err) {
+                    console.error('Erreur dans generateDOCX:', err);
+                    setErrors(prev => ({ ...prev, docx: `Erreur lors de la génération du DOCX : ${err.message}` }));
+                }
+            };
+
+            const resetForm = () => {
+                if (window.confirm('Voulez-vous réinitialiser le formulaire ? Toutes les données seront perdues.')) {
+                    setFormData({
+                        titre: '',
+                        client: '',
+                        redacteur: '',
+                        date: '',
+                        contexte: '',
+                        architecture: '',
+                        materiel: '',
+                        logiciels: '',
+                        langages: '',
+                        frameworks: '',
+                        basesDeDonnees: '',
+                        performance: '',
+                        securite: '',
+                        compatibilite: '',
+                        normes: '',
+                        contraintes: '',
+                        testsUnitaires: '',
+                        testsIntegration: '',
+                        testsCharge: '',
+                        livrables: '',
+                        equipe: '',
+                        calendrier: '',
+                        theme: 'classique',
+                        font: 'Roboto'
+                    });
+                    setErrors({});
+                    setPreview('');
+                    setIsFormValid(false);
+                }
+            };
+
+            useEffect(() => {
+                try {
+                    Object.keys(formData).forEach(key => validateField(key, formData[key]));
+                    if (isFormValid) generatePreview();
+                } catch (err) {
+                    console.error('Erreur dans useEffect:', err);
+                }
+            }, [formData, isFormValid]);
+
+            return (
+                <div className="min-h-screen bg-gray-100 py-10 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-6">Générateur de Cahier des Charges Technique</h1>
+                            {Object.values(errors).map((error, index) => (
+                                <p key={index} className="text-red-500 mb-2 text-sm">{error}</p>
+                            ))}
+                            <div className="space-y-6">
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Identification du projet</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Titre du projet <span className="text-red-500">*</span></label>
+                                            <input type="text" name="titre" value={formData.titre} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Client <span className="text-red-500">*</span></label>
+                                            <input type="text" name="client" value={formData.client} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Rédacteur</label>
+                                            <input type="text" name="redacteur" value={formData.redacteur} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Jean Dupont" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Date</label>
+                                            <input type="text" name="date" value={formData.date} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 22/06/2025" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Contexte technique</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Contexte technique <span className="text-red-500">*</span></label>
+                                            <textarea name="contexte" value={formData.contexte} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="Décrivez les besoins techniques"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Architecture technique</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Architecture <span className="text-red-500">*</span></label>
+                                            <textarea name="architecture" value={formData.architecture} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="ex. Architecture microservices, cloud AWS"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Spécifications techniques</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Matériel</label>
+                                            <input type="text" name="materiel" value={formData.materiel} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Serveurs Dell, 16 Go RAM" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Logiciels</label>
+                                            <input type="text" name="logiciels" value={formData.logiciels} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Node.js, Apache" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Langages</label>
+                                            <input type="text" name="langages" value={formData.langages} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Python, JavaScript" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Frameworks</label>
+                                            <input type="text" name="frameworks" value={formData.frameworks} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. React, Django" />
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700">Bases de données</label>
+                                            <input type="text" name="basesDeDonnees" value={formData.basesDeDonnees} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. MySQL, MongoDB" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Exigences de performance</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Performance</label>
+                                            <textarea name="performance" value={formData.performance} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="ex. Temps de réponse < 2s, disponibilité 99.9%"></textarea>
+                                        </div>
+
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Exigences de sécurité</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Sécurité</label>
+                                            <textarea name="securite" value={formData.securite} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="ex. HTTPS, authentification OAuth"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Contraintes techniques</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Compatibilité</label>
+                                            <input type="text" name="compatibilite" value={formData.compatibilite} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Chrome, Firefox" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Normes</label>
+                                            <input type="text" name="normes" value={formData.normes} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. ISO 27001" />
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700">Autres contraintes</label>
+                                            <textarea name="contraintes" value={formData.contraintes} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="ex. Hébergement local obligatoire"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Plan de test</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Tests unitaires</label>
+                                            <input type="text" name="testsUnitaires" value={formData.testsUnitaires} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Jest, PHPUnit" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Tests d’intégration</label>
+                                            <input type="text" name="testsIntegration" value={formData.testsIntegration} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. Tests API REST" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Tests de charge</label>
+                                            <input type="text" name="testsCharge" value={formData.testsCharge} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. JMeter, 1000 utilisateurs" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Livrables techniques</h2>
+                                    <div className="grid grid-cols-1 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Livrables</label>
+                                            <textarea name="livrables" value={formData.livrables} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="ex. Code source, documentation technique"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Organisation technique</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Équipe technique</label>
+                                            <input type="text" name="equipe" value={formData.equipe} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="ex. 2 développeurs, 1 DevOps" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Calendrier prévisionnel</label>
+                                            <textarea name="calendrier" value={formData.calendrier} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="ex. Livraison bêta : 01/12/2025"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h2>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Template</label>
+                                            <select name="theme" value={formData.theme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="classique">Classique</option>
+                                                <option value="moderne">Moderne</option>
+                                                <option value="minimaliste">Minimaliste</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700">Police</label>
+                                            <select name="font" value={formData.font} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                                <option value="Roboto">Roboto</option>
+                                                <option value="Open Sans">Open Sans</option>
+                                                <option value="Merriweather">Merriweather</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                    <button onClick={generatePreview} disabled={!isFormValid} className={`bg-indigo-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'}`}>Prévisualiser</button>
+                                    <button onClick={generatePDF} disabled={!isFormValid} className={`bg-green-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-700'}`}>Télécharger PDF</button>
+                                    <button onClick={generateDOCX} disabled={!isFormValid} className={`bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}>Télécharger DOCX</button>
+                                </div>
+                                <button onClick={resetForm} className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200 w-full">Réinitialiser le formulaire</button>
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Aperçu</h2>
+                            <div className="flex flex-col gap-4">
+                                <div className="overflow-auto max-h-[60vh] bg-white border border-gray-200 rounded-lg p-4">
+                                    <div dangerouslySetInnerHTML={{ __html: preview }} />
+                                </div>
+                                <div className="bg-gray-50 p-4 rounded-lg shadow-inner" style={{ borderLeft: `4px solid ${templates[formData.theme].accent}` }}>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Template sélectionné : <span className="font-bold capitalize">{formData.theme}</span></p>
+                                    <div className="w-8 h-4 mb-2" style={{ backgroundColor: templates[formData.theme].accent }}></div>
+                                    <p className="text-sm text-gray-600 mb-4">Police sélectionnée : <span className="font-bold">{formData.font}</span></p>
+                                    <p className="text-sm mb-4" style={{ fontFamily: formData.font, fontSize: '14px' }}>Exemple de texte : Voici à quoi ressemble votre police.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        try {
+            const rootElement = document.getElementById('root');
+            if (rootElement) {
+                const root = createRoot(rootElement);
+                root.render(
+                    <ErrorBoundary>
+                        <App />
+                    </ErrorBoundary>
+                );
+            } else {
+                console.error("L'élément root n'a pas été trouvé.");
+            }
+        } catch (err) {
+            console.error("Erreur lors du rendu de l'application :", err);
+        }
+    </script>
+</body>
+</html>

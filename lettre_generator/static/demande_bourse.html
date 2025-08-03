@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur de Lettre de Demande de Bourse - EPL E.FRA.TO</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/babel-standalone@6.26.0/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx@7.1.1/build/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display&family=Montserrat&family=Lora&display=swap');
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { jsPDF } = window.jspdf;
+
+        const App = () => {
+            const [formData, setFormData] = useState({
+                nom: '',
+                email: '',
+                telephone: '',
+                adresse: '',
+                destinataire: '',
+                organisme: '',
+                adresseOrganisme: '',
+                typeBourse: '',
+                programmeEtudes: '',
+                motivation: '',
+                situationFinanciere: '',
+                meritesAcademiques: '',
+                theme: 'classique',
+                font: 'Playfair Display'
+            });
+            const [preview, setPreview] = useState('');
+            const [errors, setErrors] = useState({});
+            const [isFormValid, setIsFormValid] = useState(false);
+
+            const themes = {
+                classique: { bg: '#FFFFFF', text: '#000000', accent: '#2E4053' },
+                moderne: { bg: '#F8F9F9', text: '#1C2526', accent: '#3498DB' },
+                elegant: { bg: '#ECF0F1', text: '#17202A', accent: '#E74C3C' }
+            };
+
+            const quotes = [
+                "L’éducation est la clé de l’avenir, et une bourse en est le tremplin.",
+                "Investir dans ses études, c’est investir dans ses rêves.",
+                "Chaque effort mérite une chance de briller.",
+                "La persévérance et la motivation ouvrent toutes les portes.",
+                "Un soutien financier peut transformer un parcours."
+            ];
+
+            const getRandomQuote = () => quotes[Math.floor(Math.random() * quotes.length)];
+
+            const models = {
+                model1: {
+                    intro: 'Par la présente, je me permets de soumettre ma candidature pour la bourse [TYPE_BOURSE] auprès de [ORGANISME], en vue de financer mon programme d’études en [PROGRAMME_ETUDES].',
+                    body: 'Ma motivation pour ce programme repose sur [MOTIVATION]. Ma situation financière actuelle, caractérisée par [SITUATION_FINANCIERE], rend cette bourse essentielle pour poursuivre mes études. Par ailleurs, mes mérites académiques, notamment [MERITES_ACADEMIQUES], témoignent de mon engagement et de ma détermination à réussir.',
+                    conclusion: 'Je serais honoré(e) de bénéficier de votre soutien et reste à votre disposition pour tout document complémentaire ou entretien. Dans l’attente de votre réponse, je vous prie d’agréer mes salutations distinguées.'
+                },
+                model2: {
+                    intro: 'Je vous adresse cette lettre pour candidater à la bourse [TYPE_BOURSE] proposée par [ORGANISME], dans le cadre de mon programme d’études en [PROGRAMME_ETUDES].',
+                    body: 'Mon projet académique est motivé par [MOTIVATION]. Cependant, ma situation financière, marquée par [SITUATION_FINANCIERE], constitue un obstacle à la réalisation de ce projet. Mes résultats académiques, comme [MERITES_ACADEMIQUES], reflètent mon sérieux et ma volonté de contribuer à mon domaine d’études.',
+                    conclusion: 'Je vous remercie pour l’opportunité offerte par cette bourse et reste disponible pour toute information supplémentaire. Veuillez agréer mes salutations les meilleures.'
+                },
+                model3: {
+                    intro: 'C’est avec un vif intérêt que je candidate à la bourse [TYPE_BOURSE] offerte par [ORGANISME], afin de soutenir mon programme d’études en [PROGRAMME_ETUDES].',
+                    body: 'Mon engagement dans ce domaine est guidé par [MOTIVATION]. En raison de [SITUATION_FINANCIERE], l’obtention de cette bourse est cruciale pour continuer mon parcours. Mes mérites académiques, illustrés par [MERITES_ACADEMIQUES], démontrent ma capacité à tirer pleinement parti de cette opportunité.',
+                    conclusion: 'Je serais profondément reconnaissant(e) de votre appui et reste à votre disposition pour tout renseignement. Je vous remercie pour votre attention et vous adresse mes salutations distinguées.'
+                }
+            };
+
+            const sanitizeInput = (input) => {
+                if (typeof input !== 'string') return '';
+                return input
+                    .trim()
+                    .replace(/</g, '<')
+                    .replace(/>/g, '>')
+                    .replace(/"/g, '"')
+                    .replace(/'/g, '');
+            };
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData({ ...formData, [name]: value });
+                validateField(name, value);
+            };
+
+            const validateField = (name, value) => {
+                const newErrors = { ...errors };
+                switch (name) {
+                    case 'nom':
+                        if (!value) newErrors.nom = 'Le nom est requis.';
+                        else if (!/^[a-zA-Z\s]{1,100}$/.test(value)) newErrors.nom = 'Le nom ne peut contenir que des lettres et des espaces (max 100 caractères).';
+                        else delete newErrors.nom;
+                        break;
+                    case 'email':
+                        if (!value) newErrors.email = 'L’email est requis.';
+                        else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) newErrors.email = 'Adresse email invalide.';
+                        else delete newErrors.email;
+                        break;
+                    case 'telephone':
+                        if (value && !/^\+?\d{8,15}$/.test(value)) newErrors.telephone = 'Numéro de téléphone invalide (8-15 chiffres).';
+                        else delete newErrors.telephone;
+                        break;
+                    case 'destinataire':
+                        if (value && !/^[a-zA-Z\s]{1,100}$/.test(value)) newErrors.destinataire = 'Le destinataire ne peut contenir que des lettres et des espaces (max 100 caractères).';
+                        else delete newErrors.destinataire;
+                        break;
+                    case 'organisme':
+                        if (!value) newErrors.organisme = 'L’organisme est requis.';
+                        else if (!/^[a-zA-Z0-9\s]{1,100}$/.test(value)) newErrors.organisme = 'L’organisme ne peut contenir que des lettres, chiffres et espaces (max 100 caractères).';
+                        else delete newErrors.organisme;
+                        break;
+                    case 'typeBourse':
+                        if (!value) newErrors.typeBourse = 'Le type de bourse est requis.';
+                        else if (value.length > 100) newErrors.typeBourse = 'Le type de bourse ne peut pas dépasser 100 caractères.';
+                        else delete newErrors.typeBourse;
+                        break;
+                    case 'programmeEtudes':
+                        if (!value) newErrors.programmeEtudes = 'Le programme d’études est requis.';
+                        else if (value.length > 100) newErrors.programmeEtudes = 'Le programme ne peut pas dépasser 100 caractères.';
+                        else delete newErrors.programmeEtudes;
+                        break;
+                    case 'motivation':
+                        if (!value) newErrors.motivation = 'La motivation est requise.';
+                        else if (value.length > 1000) newErrors.motivation = 'La motivation ne peut pas dépasser 1000 caractères.';
+                        else delete newErrors.motivation;
+                        break;
+                    case 'situationFinanciere':
+                        if (!value) newErrors.situationFinanciere = 'La situation financière est requise.';
+                        else if (value.length > 1000) newErrors.situationFinanciere = 'La situation financière ne peut pas dépasser 1000 caractères.';
+                        else delete newErrors.situationFinanciere;
+                        break;
+                    case 'meritesAcademiques':
+                        if (!value) newErrors.meritesAcademiques = 'Les mérites académiques sont requis.';
+                        else if (value.length > 1000) newErrors.meritesAcademiques = 'Les mérites académiques ne peuvent pas dépasser 1000 caractères.';
+                        else delete newErrors.meritesAcademiques;
+                        break;
+                    default:
+                        break;
+                }
+                setErrors(newErrors);
+                const requiredFields = ['nom', 'email', 'organisme', 'typeBourse', 'programmeEtudes', 'motivation', 'situationFinanciere', 'meritesAcademiques'];
+                setIsFormValid(Object.keys(newErrors).length === 0 && requiredFields.every(key => formData[key]));
+            };
+
+            const calculateCompletion = () => {
+                const requiredFields = ['nom', 'email', 'organisme', 'typeBourse', 'programmeEtudes', 'motivation', 'situationFinanciere', 'meritesAcademiques'];
+                const filledFields = requiredFields.filter(key => formData[key]).length;
+                return Math.round((filledFields / requiredFields.length) * 100);
+            };
+
+            const countWords = (text) => {
+                return text.split(/\s+/).filter(word => word.length > 0).length;
+            };
+
+            const resetForm = () => {
+                if (window.confirm('Voulez-vous réinitialiser le formulaire ? Toutes les données seront perdues.')) {
+                    setFormData({
+                        nom: '',
+                        email: '',
+                        telephone: '',
+                        adresse: '',
+                        destinataire: '',
+                        organisme: '',
+                        adresseOrganisme: '',
+                        typeBourse: '',
+                        programmeEtudes: '',
+                        motivation: '',
+                        situationFinanciere: '',
+                        meritesAcademiques: '',
+                        theme: 'classique',
+                        font: 'Playfair Display'
+                    });
+                    setErrors({});
+                    setPreview('');
+                    setIsFormValid(false);
+                }
+            };
+
+            const replacePlaceholders = (template, data) => {
+                return template
+                    .replace(/\[NOM\]/g, data.nom)
+                    .replace(/\[ORGANISME\]/g, data.organisme)
+                    .replace(/\[TYPE_BOURSE\]/g, data.typeBourse)
+                    .replace(/\[PROGRAMME_ETUDES\]/g, data.programmeEtudes)
+                    .replace(/\[MOTIVATION\]/g, data.motivation)
+                    .replace(/\[SITUATION_FINANCIERE\]/g, data.situationFinanciere)
+                    .replace(/\[MERITES_ACADEMIQUES\]/g, data.meritesAcademiques)
+                    .replace(/\[DESTINATAIRE\]/g, data.destinataire || 'Monsieur/Madame');
+            };
+
+            const generatePreview = () => {
+                if (!isFormValid) return;
+                const modelKeys = Object.keys(models);
+                const randomModelKey = modelKeys[Math.floor(Math.random() * modelKeys.length)];
+                const selectedModel = models[randomModelKey];
+                const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+                const lettre = `
+                    <div style="font-family: '${formData.font}', serif; background: ${themes[formData.theme].bg}; color: ${themes[formData.theme].text}; padding: 15px; border: 2px solid ${themes[formData.theme].accent}; max-width: 595px; margin: auto; font-size: 12pt;">
+                        <div style="background: ${themes[formData.theme].accent}; color: #FFFFFF; padding: 8px; text-align: center; margin-bottom: 15px;">
+                            <h1 style="font-size: 16pt; margin: 0;">Lettre de Demande de Bourse</h1>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <div>
+                                <h2 style="font-size: 14pt; font-weight: bold; margin-bottom: 6px;">${formData.nom.toUpperCase()}</h2>
+                                <p>${formData.email}</p>
+                                ${formData.telephone ? `<p>${formData.telephone}</p>` : ''}
+                                ${formData.adresse ? `<p>${formData.adresse}</p>` : ''}
+                            </div>
+                            <div style="text-align: right;">
+                                ${formData.destinataire ? `<p>${formData.destinataire}</p>` : ''}
+                                ${formData.organisme ? `<p>${formData.organisme}</p>` : ''}
+                                ${formData.adresseOrganisme ? `<p>${formData.adresseOrganisme}</p>` : ''}
+                                <p>Lomé, le ${date}</p>
+                            </div>
+                        </div>
+                        <hr style="border: 1px solid ${themes[formData.theme].accent}; margin: 12px 0;" />
+                        <h3 style="font-size: 13pt; color: ${themes[formData.theme].accent}; margin: 12px 0 8px; font-style: italic;">
+                            Objet : Demande de bourse [TYPE_BOURSE]
+                        </h3>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.intro, formData)}</p>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.body, formData)}</p>
+                        <p style="margin-bottom: 8px; line-height: 1.4;">${replacePlaceholders(selectedModel.conclusion, formData)}</p>
+                        <hr style="border: 1px solid ${themes[formData.theme].accent}; margin: 12px 0;" />
+                        <div style="text-align: right;">
+                            <p style="margin-top: 15px;">Cordialement,</p>
+                            <p style="font-size: 16pt; margin-top: 6px; font-weight: bold;">${formData.nom}</p>
+                        </div>
+                    </div>
+                `;
+                setPreview(lettre);
+            };
+
+            const generatePDF = () => {
+                if (!isFormValid) return;
+                try {
+                    const doc = new jsPDF();
+                    const modelKeys = Object.keys(models);
+                    const selectedModel = models[modelKeys[0]];
+                    const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+                    const sanitizedFormData = {
+                        nom: sanitizeInput(formData.nom),
+                        email: sanitizeInput(formData.email),
+                        telephone: sanitizeInput(formData.telephone),
+                        adresse: sanitizeInput(formData.adresse),
+                        destinataire: sanitizeInput(formData.destinataire),
+                        organisme: sanitizeInput(formData.organisme),
+                        adresseOrganisme: sanitizeInput(formData.adresseOrganisme),
+                        typeBourse: sanitizeInput(formData.typeBourse),
+                        programmeEtudes: sanitizeInput(formData.programmeEtudes),
+                        motivation: sanitizeInput(formData.motivation),
+                        situationFinanciere: sanitizeInput(formData.situationFinanciere),
+                        meritesAcademiques: sanitizeInput(formData.meritesAcademiques)
+                    };
+
+                    doc.setFont(formData.font === 'Playfair Display' ? 'times' : formData.font === 'Montserrat' ? 'helvetica' : 'times');
+                    doc.setFontSize(12);
+                    doc.setTextColor(themes[formData.theme].text);
+                    doc.setFillColor(themes[formData.theme].accent);
+                    doc.rect(10, 10, 190, 18, 'F');
+                    doc.setTextColor('#FFFFFF');
+                    doc.setFontSize(16);
+                    doc.text('Lettre de Demande de Bourse', 105, 20, { align: 'center' });
+                    doc.setDrawColor(themes[formData.theme].accent);
+                    doc.rect(10, 28, 190, 259, 'S');
+                    doc.setFontSize(14);
+                    doc.setTextColor(themes[formData.theme].text);
+                    doc.text(sanitizedFormData.nom.toUpperCase(), 15, 36);
+                    doc.setFontSize(12);
+                    let y = 42;
+                    doc.text(sanitizedFormData.email, 15, y);
+                    if (sanitizedFormData.telephone) {
+                        y += 6;
+                        doc.text(sanitizedFormData.telephone, 15, y);
+                    }
+                    if (sanitizedFormData.adresse) {
+                        y += 6;
+                        doc.text(sanitizedFormData.adresse, 15, y);
+                    }
+                    y = 36;
+                    if (sanitizedFormData.destinataire) {
+                        doc.text(sanitizedFormData.destinataire, 195, y, { align: 'right' });
+                        y += 6;
+                    }
+                    if (sanitizedFormData.organisme) {
+                        doc.text(sanitizedFormData.organisme, 195, y, { align: 'right' });
+                        y += 6;
+                    }
+                    if (sanitizedFormData.adresseOrganisme) {
+                        doc.text(sanitizedFormData.adresseOrganisme, 195, y, { align: 'right' });
+                        y += 6;
+                    }
+                    doc.text(`Lomé, le ${date}`, 195, y, { align: 'right' });
+                    doc.setDrawColor(themes[formData.theme].accent);
+                    doc.line(15, y + 8, 195, y + 8);
+                    doc.setFontSize(13);
+                    doc.setTextColor(themes[formData.theme].accent);
+                    y += 14;
+                    doc.text(`Objet : Demande de bourse ${sanitizedFormData.typeBourse}`, 15, y);
+                    doc.setFontSize(12);
+                    doc.setTextColor(themes[formData.theme].text);
+                    y += 10;
+                    const introText = replacePlaceholders(selectedModel.intro, sanitizedFormData);
+                    doc.text(introText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(introText, 185).length * 4.5;
+                    y += 6;
+                    const bodyText = replacePlaceholders(selectedModel.body, sanitizedFormData);
+                    doc.text(bodyText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(bodyText, 185).length * 4.5;
+                    y += 6;
+                    const conclusionText = replacePlaceholders(selectedModel.conclusion, sanitizedFormData);
+                    doc.text(conclusionText, 15, y, { maxWidth: 185 });
+                    y += doc.splitTextToSize(conclusionText, 185).length * 4.5;
+                    doc.line(15, y + 8, 195, y + 8);
+                    y += 12;
+                    doc.text('Cordialement,', 195, y, { align: 'right' });
+                    doc.setFontSize(16);
+                    y += 8;
+                    doc.text(sanitizedFormData.nom, 195, y, { align: 'right' });
+                    doc.save(`lettre_bourse_${sanitizedFormData.nom}.pdf`);
+                } catch (err) {
+                    console.error("Erreur lors de la génération du PDF :", err);
+                    setErrors({ ...errors, pdf: `Erreur lors de la génération du PDF : ${err.message}` });
+                }
+            };
+
+            const generateDOCX = () => {
+                if (!isFormValid) return;
+                try {
+                    const { Document, Paragraph, TextRun, Packer } = docx;
+                    const modelKeys = Object.keys(models);
+                    const selectedModel = models[modelKeys[0]];
+                    const date = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+                    const sanitizedFormData = {
+                        nom: sanitizeInput(formData.nom),
+                        email: sanitizeInput(formData.email),
+                        telephone: sanitizeInput(formData.telephone),
+                        adresse: sanitizeInput(formData.adresse),
+                        destinataire: sanitizeInput(formData.destinataire),
+                        organisme: sanitizeInput(formData.organisme),
+                        adresseOrganisme: sanitizeInput(formData.adresseOrganisme),
+                        typeBourse: sanitizeInput(formData.typeBourse),
+                        programmeEtudes: sanitizeInput(formData.programmeEtudes),
+                        motivation: sanitizeInput(formData.motivation),
+                        situationFinanciere: sanitizeInput(formData.situationFinanciere),
+                        meritesAcademiques: sanitizeInput(formData.meritesAcademiques)
+                    };
+
+                    const doc = new Document({
+                        sections: [{
+                            properties: {},
+                            children: [
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: "Lettre de Demande de Bourse",
+                                            bold: true,
+                                            size: 28,
+                                            color: themes[formData.theme].accent
+                                        })
+                                    ],
+                                    alignment: "center"
+                                }),
+                                new Paragraph({ text: "", spacing: { after: 200 } }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({ text: sanitizedFormData.nom.toUpperCase(), bold: true, size: 24 }),
+                                        new TextRun({ text: `\n${sanitizedFormData.email}`, size: 20 }),
+                                        ...(sanitizedFormData.telephone ? [new TextRun({ text: `\n${sanitizedFormData.telephone}`, size: 20 })] : []),
+                                        ...(sanitizedFormData.adresse ? [new TextRun({ text: `\n${sanitizedFormData.adresse}`, size: 20 })] : [])
+                                    ]
+                                }),
+                                new Paragraph({
+                                    children: [
+                                        ...(sanitizedFormData.destinataire ? [new TextRun({ text: sanitizedFormData.destinataire, size: 20 })] : []),
+                                        ...(sanitizedFormData.organisme ? [new TextRun({ text: `\n${sanitizedFormData.organisme}`, size: 20 })] : []),
+                                        ...(sanitizedFormData.adresseOrganisme ? [new TextRun({ text: `\n${sanitizedFormData.adresseOrganisme}`, size: 20 })] : []),
+                                        new TextRun({ text: `\nLomé, le ${date}`, size: 20 })
+                                    ],
+                                    alignment: "right"
+                                }),
+                                new Paragraph({ text: "", spacing: { after: 200 } }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({
+                                            text: `Objet : Demande de bourse ${sanitizedFormData.typeBourse}`,
+                                            bold: true,
+                                            size: 22,
+                                            color: themes[formData.theme].accent
+                                        })
+                                    ]
+                                }),
+                                new Paragraph({ text: "", spacing: { after: 200 } }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(selectedModel.intro, sanitizedFormData), size: 20 })] }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(selectedModel.body, sanitizedFormData), size: 20 })] }),
+                                new Paragraph({ children: [new TextRun({ text: replacePlaceholders(selectedModel.conclusion, sanitizedFormData), size: 20 })] }),
+                                new Paragraph({ text: "", spacing: { after: 200 } }),
+                                new Paragraph({
+                                    children: [
+                                        new TextRun({ text: "Cordialement,", size: 20 }),
+                                        new TextRun({ text: `\n${sanitizedFormData.nom}`, bold: true, size: 24 })
+                                    ],
+                                    alignment: "right"
+                                })
+                            ]
+                        }]
+                    });
+
+                    Packer.toBlob(doc).then(blob => {
+                        saveAs(blob, `lettre_bourse_${sanitizedFormData.nom}.docx`);
+                    });
+                } catch (err) {
+                    console.error("Erreur lors de la génération du DOCX :", err);
+                    setErrors({ ...errors, docx: `Erreur lors de la génération du DOCX : ${err.message}` });
+                }
+            };
+
+            const copyToClipboard = () => {
+                const lettreElement = document.createElement('textarea');
+                lettreElement.value = preview.replace(/<[^>]+>/g, '');
+                document.body.appendChild(lettreElement);
+                lettreElement.select();
+                document.execCommand('copy');
+                document.body.removeChild(lettreElement);
+                alert('La lettre a été copiée dans le presse-papiers.');
+            };
+
+            const printLetter = () => {
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(`
+                    <html>
+                        <head>
+                            <title>Impression de la Lettre</title>
+                            <style>
+                                body { font-family: '${formData.font}', serif; }
+                            </style>
+                        </head>
+                        <body>
+                            ${preview}
+                        </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                printWindow.print();
+            };
+
+            useEffect(() => {
+                Object.keys(formData).forEach(key => validateField(key, formData[key]));
+                if (isFormValid) generatePreview();
+            }, [formData, isFormValid]);
+
+            return (
+                <div className="min-h-screen bg-gray-100 py-10 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-6">Générateur de Lettre de Demande de Bourse</h1>
+                            {Object.values(errors).map((error, index) => (
+                                <p key={index} className="text-red-500 mb-2 text-sm">{error}</p>
+                            ))}
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Nom <span className="text-red-500">*</span></label>
+                                    <input type="text" name="nom" value={formData.nom} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Email <span className="text-red-500">*</span></label>
+                                    <input type="email" name="email" value={formData.email} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Téléphone</label>
+                                    <input type="text" name="telephone" value={formData.telephone} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Adresse</label>
+                                    <input type="text" name="adresse" value={formData.adresse} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Destinataire</label>
+                                    <input type="text" name="destinataire" value={formData.destinataire} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Ex. : M. Dupont" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Organisme <span className="text-red-500">*</span></label>
+                                    <input type="text" name="organisme" value={formData.organisme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Adresse de l’organisme</label>
+                                    <input type="text" name="adresseOrganisme" value={formData.adresseOrganisme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Type de bourse <span className="text-red-500">*</span></label>
+                                    <input type="text" name="typeBourse" value={formData.typeBourse} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Ex. : Bourse au mérite, Bourse sociale" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Programme d’études <span className="text-red-500">*</span></label>
+                                    <input type="text" name="programmeEtudes" value={formData.programmeEtudes} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Ex. : Licence en Informatique" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Motivation <span className="text-red-500">*</span></label>
+                                    <textarea name="motivation" value={formData.motivation} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="Ex. : ma passion pour le domaine et mes objectifs académiques"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Situation financière <span className="text-red-500">*</span></label>
+                                    <textarea name="situationFinanciere" value={formData.situationFinanciere} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="Ex. : difficultés financières, revenus familiaux limités"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Mérites académiques <span className="text-red-500">*</span></label>
+                                    <textarea name="meritesAcademiques" value={formData.meritesAcademiques} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" rows="4" placeholder="Ex. : moyenne générale, distinctions, projets réalisés"></textarea>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Thème</label>
+                                    <select name="theme" value={formData.theme} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                        <option value="classique">Classique</option>
+                                        <option value="moderne">Moderne</option>
+                                        <option value="elegant">Élégant</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700">Police</label>
+                                    <select name="font" value={formData.font} onChange={handleChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                                        <option value="Playfair Display">Playfair Display</option>
+                                        <option value="Montserrat">Montserrat</option>
+                                        <option value="Lora">Lora</option>
+                                    </select>
+                                </div>
+                                <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                    <button onClick={generatePreview} disabled={!isFormValid} className={`bg-indigo-600 text-white px-4 py-2 rounded-md transition duration-200 mb-2 sm:mb-0 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'}`}>Prévisualiser</button>
+                                    <button onClick={generatePDF} disabled={!isFormValid} className={`bg-green-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-green-700'}`}>Télécharger PDF</button>
+                                    <button onClick={generateDOCX} disabled={!isFormValid} className={`bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1 ${!isFormValid ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}>Télécharger DOCX</button>
+                                </div>
+
+                            </div>
+                        </div>
+                        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-lg">
+                            <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Aperçu</h2>
+                            <div className="flex flex-col gap-4">
+                                <div className="overflow-auto max-h-[60vh] bg-white border border-gray-200 rounded-lg p-4">
+                                    <div dangerouslySetInnerHTML={{ __html: preview }} />
+                                </div>
+                                <div className="bg-gray-50 p-4 rounded-lg shadow-inner" style={{ borderLeft: `4px solid ${themes[formData.theme].accent}`, maxWidth: '595px', margin: 'auto' }}>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Personnalisation</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Thème sélectionné : <span className="font-bold capitalize">{formData.theme}</span></p>
+                                    <div className="w-8 h-4 mb-2" style={{ backgroundColor: themes[formData.theme].accent }}></div>
+                                    <p className="text-sm text-gray-600 mb-4">Police sélectionnée : <span className="font-bold">{formData.font}</span></p>
+                                    <p className="text-sm mb-4" style={{ fontFamily: formData.font, fontSize: '14px' }}>Exemple de texte : Voici à quoi ressemble votre police.</p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Statistiques</h3>
+                                    <p className="text-sm text-gray-600 mb-2">Nombre de mots : <span className="font-bold">{preview ? countWords(preview.replace(/<[^>]+>/g, '')) : 0}</span> (idéal : 200-300)</p>
+                                    <p className="text-sm text-gray-600 mb-4">Complétion du formulaire : <span className="font-bold">{calculateCompletion()}%</span></p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Citation du jour</h3>
+                                    <p className="text-sm italic text-gray-600 mb-4">"${getRandomQuote()}"</p>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Conseils pour votre lettre</h3>
+                                    <ul className="text-sm text-gray-600 list-none pl-0 mb-4">
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Mettez en avant votre motivation pour le programme d’études.
+                                        </li>
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Expliquez clairement votre situation financière.
+                                        </li>
+                                        <li className="flex items-start mb-2">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Détaillez vos mérites académiques avec des exemples précis.
+                                        </li>
+                                        <li className="flex items-start">
+                                            <svg className="w-4 h-4 mr-2 text-green-500 flex-shrink-0 mt-1" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                                            Relisez pour éviter les fautes.
+                                        </li>
+                                    </ul>
+                                    <h3 className="text-lg font-semibold text-gray-800 mb-3">Actions</h3>
+                                    <div className="flex flex-col sm:flex-row sm:space-x-4">
+                                        <button onClick={copyToClipboard} className="bg-yellow-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1">Copier</button>
+                                        <button onClick={printLetter} className="bg-blue-600 text-white px-4 py-2 rounded-md transition duration-200 sm:flex-1">Imprimer</button>
+                                        <button onClick={resetForm} className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition duration-200 sm:flex-1">Réinitialiser le formulaire</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>

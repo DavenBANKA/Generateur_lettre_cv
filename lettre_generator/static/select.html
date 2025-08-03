@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Choisir votre document - Nexcore</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/babel-standalone@6.26.0/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Montserrat:wght@400;600;700&display=swap');
+        .fade-in {
+            animation: fadeIn 1s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .hover-lift {
+            transition: transform 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+        }
+        .hover-lift:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+        .nav-link {
+            transition: color 0.2s ease;
+        }
+        .nav-link:hover {
+            color: #1e3a8a;
+        }
+        .card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border-radius: 10px;
+            background-color: #fff;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+        .logo {
+            max-width: 100px;
+            height: auto;
+            background-color: #ffffff;
+        }
+        @media (min-width: 640px) {
+            .logo {
+                max-width: 120px;
+            }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased bg-gray-50">
+    <div id="root"></div>
+    <script type="text/babel">
+        const SelectDocument = () => {
+            return (
+                <div className="min-h-screen flex flex-col bg-gray-50">
+                    {/* Header */}
+                    <header className="bg-white border-b border-gray-200 shadow-sm">
+                        <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+                            <div className="flex items-center">
+                                <img
+                                    src="/static/nexcore.png"
+                                    alt="Nexcore Logo"
+                                    className="logo mr-4"
+                                />
+                                <h1 className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                    Nexcore Gen
+                                </h1>
+                            </div>
+                            <nav className="space-x-6">
+                                <a href="select.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    Générateur
+                                </a>
+                                <a href="about.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    À propos
+                                </a>
+                                <a href="faq.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    FAQ
+                                </a>
+                                <a href="contact.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    Contact
+                                </a>
+                            </nav>
+                        </div>
+                    </header>
+                    {/* Main Content */}
+                    <main className="flex-grow py-16 px-4 sm:px-6 lg:px-8 bg-gray-50">
+                        <div className="max-w-5xl mx-auto bg-white p-8 sm:p-12 fade-in rounded-lg shadow-lg">
+                            <div className="text-center">
+                                <h1
+                                    className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4"
+                                    style={{ fontFamily: 'Playfair Display, serif' }}
+                                >
+                                    Choisissez votre document
+                                </h1>
+                                <p
+                                    className="text-lg sm:text-xl text-gray-600 mb-12 max-w-3xl mx-auto"
+                                    style={{ fontFamily: 'Montserrat, sans-serif' }}
+                                >
+                                    Sélectionnez le type de lettre que vous souhaitez créer pour commencer à personnaliser votre document professionnel ou académique.
+                                </p>
+                            </div>
+                            {/* Professional Letters Section */}
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Lettres professionnelles
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+                                <a href="index.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre de motivation
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre percutante pour postuler à un emploi.
+                                    </p>
+                                </a>
+                                <a href="candidature.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Candidature spontanée
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Créez une lettre pour une candidature spontanée convaincante.
+                                    </p>
+                                </a>
+                                <a href="demission.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Démission
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Créez une lettre de démission professionnelle et respectueuse.
+                                    </p>
+                                </a>
+                                <a href="recommandation.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Recommandation
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre de recommandation valorisante.
+                                    </p>
+                                </a>
+                                <a href="refus.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Refus
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre d’acceptation ou de refus (offre, candidature…).
+                                    </p>
+                                </a>
+                                <a href="excuse.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre d'excuse professionnelle
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre d'excuse professionnelle respectueuse.
+                                    </p>
+                                </a>
+                                <a href="augmentation.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre de demande d’augmentation
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre convaincante pour une demande d’augmentation.
+                                    </p>
+                                </a>
+                            </div>
+                            {/* Academic Letters Section */}
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Lettres scolaires ou universitaires
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                <a href="contestation.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre de contestation de notes
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre pour contester une note de manière professionnelle.
+                                    </p>
+                                </a>
+                                <a href="demande_bourse.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre de demande de bourse
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre pour demander une bourse d’études.
+                                    </p>
+                                </a>
+                                <a href="demande_stage.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre de demande de stage
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre pour demander un stage académique.
+                                    </p>
+                                </a>
+                            </div>
+                            {/* Academic Letters Section */}
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Lettres juridiques ou officielles
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                <a href="misedemeure.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre de mise en demeure
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre pour demander un stage académique.
+                                    </p>
+                                </a>
+                                <a href="avocat.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre d'avocat
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre pour un avocat.
+                                    </p>
+                                </a>
+                                <a href="temoignage.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Lettre de témoignage
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une lettre de témoignage.
+                                    </p>
+                                </a>
+                                <a href="plainte.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Plainte
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez une plainte.
+                                    </p>
+                                </a>
+                            </div>
+                            {/* Curriculum Vitae Section */}
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                CV
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                <a href="cv.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Curriculum Vitae professionnel
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un CV professionnel.
+                                    </p>
+                                </a>
+                                <a href="cv_simple.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Curriculum Vitae simple
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un CV simple.
+                                    </p>
+                                </a>
+                            </div>
+                            {/* Contrat de travail Section */}
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Contrat de travail
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                <a href="cdd.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Contrat de travail déterminé
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un contrat de travail déterminé.
+                                    </p>
+                                </a>
+                                <a href="cdi.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Contrat de travail indéterminé
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un contrat de travail indéterminé.
+                                    </p>
+                                </a>
+                            </div>
+                            {/* Cahier des charges Section */}
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Cahier des charges
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                <a href="fonctionnel.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Cahier des charges fonctionnel
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un cahier des charges fonctionnel.
+                                    </p>
+                                </a>
+                                <a href="technique.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Cahier des charges technique
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un cahier des charges technique.
+                                    </p>
+                                </a>
+                                <a href="projet.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Cahier des charges général / projet
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un cahier des charges général / projet.
+                                    </p>
+                                </a>
+                            </div>
+                            {/* Devis Section */}
+                            <h2 className="text-2xl font-bold text-gray-900 mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Devis
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                <a href="devis1.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Devis estimatif
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un devis estimatif.
+                                    </p>
+                                </a>
+                                <a href="devis2.html" className="bg-white border border-gray-200 rounded-lg p-6 card shadow-sm hover:shadow-lg">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-2 text-center" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Devis détaillé (ou descriptif et quantitatif)
+                                    </h3>
+                                    <p className="text-gray-600 text-sm text-center">
+                                        Rédigez un devis détaillé (ou descriptif et quantitatif).
+                                    </p>
+                                </a>
+                            </div>
+
+                        </div>
+                    </main>
+                    {/* Footer */}
+                    <footer className="bg-white border-t border-gray-200 py-6">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+                                <div>
+                                    <div className="flex items-center mb-4">
+                                        <img
+                                            src="/static/nexcore.png"
+                                            alt="Nexcore Logo"
+                                            className="logo mr-4"
+                                        />
+                                        <h3 className="text-lg font-semibold text-gray-900" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                            Nexcore Gen
+                                        </h3>
+                                    </div>
+                                    <p className="text-sm text-gray-600" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Votre partenaire pour des candidatures qui se démarquent. Créez des lettres d'excellence avec facilité.
+                                    </p>
+                                </div>
+                                <div className="text-center">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Liens utiles
+                                    </h3>
+                                    <ul className="space-y-2 text-sm" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        <li><a href="about.html" className="text-gray-600 hover:text-indigo-600">À propos</a></li>
+                                        <li><a href="faq.html" className="text-gray-600 hover:text-indigo-600">FAQ</a></li>
+                                        <li><a href="contact.html" className="text-gray-600 hover:text-indigo-600">Contact</a></li>
+                                    </ul>
+                                </div>
+                                <div className="text-center sm:text-right">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Support
+                                    </h3>
+                                    <ul className="space-y-2 text-sm" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        <li><a href="terms.html" className="text-gray-600 hover:text-indigo-600">Conditions d'utilisation</a></li>
+                                        <li><a href="privacy.html" className="text-gray-600 hover:text-indigo-600">Politique de confidentialité</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div className="mt-8 text-center text-sm text-gray-500" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                © {new Date().getFullYear()} Nexcore Gen. Tous droits réservés.
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<SelectDocument />, document.getElementById('root'));
+    </script>
+</body>
+</html>

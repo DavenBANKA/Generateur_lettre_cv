@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bienvenue - Nexcore Générateur de Lettre et CV</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/babel-standalone@6.26.0/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Montserrat:wght@400;600;700&display=swap');
+
+        .fade-in {
+            animation: fadeIn 1s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .hover-lift {
+            transition: transform 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+        }
+
+        .hover-lift:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-link {
+            transition: color 0.2s ease;
+        }
+
+        .nav-link:hover {
+            color: #1e3a8a;
+        }
+
+        .feature-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .logo {
+            max-width: 100px;
+            height: auto;
+            background-color: #ffffff; /* Fond blanc pour correspondre au logo */
+        }
+
+        @media (min-width: 640px) {
+            .logo {
+                max-width: 120px;
+            }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased bg-white">
+    <div id="root"></div>
+    <script type="text/babel">
+        const Welcome = () => {
+            return (
+                <div className="min-h-screen flex flex-col bg-white">
+                    {/* Header */}
+                    <header className="bg-white border-b border-gray-100">
+                        <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+                            <h1 className="text-2xl font-bold text-gray-900" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                Nexcore Gen
+                            </h1>
+                            <nav className="space-x-6">
+                                <a href="select.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    Générateur
+                                </a>
+                                <a href="about.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    À propos
+                                </a>
+                                <a href="faq.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    FAQ
+                                </a>
+                                <a href="contact.html" className="text-gray-600 nav-link font-medium" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                    Contact
+                                </a>
+                            </nav>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="flex-grow flex items-center justify-center py-16 px-4 sm:px-6 lg:px-8 bg-white">
+                        <div className="max-w-5xl w-full bg-white p-8 sm:p-12 fade-in">
+                            <div className="text-center">
+                                <img
+                                    src="/static/nexcore.png"
+                                    alt="Nexcore Logo"
+                                    className="mx-auto mb-6 logo"
+                                />
+                                <h1
+                                    className="text-4xl sm:text-6xl font-bold text-gray-900 mb-4"
+                                    style={{ fontFamily: 'Playfair Display, serif' }}
+                                >
+                                    Créez une Lettre ou un CV d'Excellence
+                                </h1>
+                                <p
+                                    className="text-lg sm:text-2xl text-gray-600 mb-8 max-w-3xl mx-auto"
+                                    style={{ fontFamily: 'Montserrat, sans-serif' }}
+                                >
+                                    Avec Nexcore Gen, rédigez des lettres et CV professionnels et percutants en quelques minutes. Faites la différence pour votre prochaine opportunité.
+                                </p>
+                                <a
+                                    href="select.html"
+                                    className="inline-block bg-indigo-600 text-white px-10 py-4 rounded-lg text-lg font-semibold hover-lift"
+                                    style={{ fontFamily: 'Montserrat, sans-serif' }}
+                                >
+                                    Commencer maintenant
+                                </a>
+                            </div>
+                            <div className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-8">
+                                <div className="bg-white border border-gray-100 rounded-lg p-6 feature-card">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+                                    </svg>
+                                    <h3 className="text-xl font-semibold text-gray-900 mb-2" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Personnalisation
+                                    </h3>
+                                    <p className="text-gray-600 text-sm">
+                                        Adaptez votre lettre ou CV avec des thèmes modernes et des polices élégantes.
+                                    </p>
+                                </div>
+                                <div className="bg-white border border-gray-100 rounded-lg p-6 feature-card">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-xl font-semibold text-gray-900 mb-2" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Simplicité
+                                    </h3>
+                                    <p className="text-gray-600 text-sm">
+                                        Un processus intuitif pour créer votre lettre ou CV en un clin d'œil.
+                                    </p>
+                                </div>
+                                <div className="bg-white border border-gray-100 rounded-lg p-6 feature-card">
+                                    <svg className="w-10 h-10 text-indigo-600 mb-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <h3 className="text-xl font-semibold text-gray-900 mb-2" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Excellence
+                                    </h3>
+                                    <p className="text-gray-600 text-sm">
+                                        Générez des documents professionnels prêts à impressionner.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="bg-white border-t border-gray-100 py-6">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Nexcore Gen
+                                    </h3>
+                                    <p className="text-sm text-gray-600" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        Votre partenaire pour des candidatures qui se démarquent. Créez des lettres et CV d'excellence avec facilité.
+                                    </p>
+                                </div>
+                                <div className="text-center">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Liens utiles
+                                    </h3>
+                                    <ul className="space-y-2 text-sm" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        <li><a href="about.html" className="text-gray-600 hover:text-indigo-600">À propos</a></li>
+                                        <li><a href="faq.html" className="text-gray-600 hover:text-indigo-600">FAQ</a></li>
+                                        <li><a href="contact.html" className="text-gray-600 hover:text-indigo-600">Contact</a></li>
+                                    </ul>
+                                </div>
+                                <div className="text-center sm:text-right">
+                                    <h3 className="text-lg font-semibold text-gray-900 mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>
+                                        Support
+                                    </h3>
+                                    <ul className="space-y-2 text-sm" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                        <li><a href="terms.html" className="text-gray-600 hover:text-indigo-600">Conditions d'utilisation</a></li>
+                                        <li><a href="privacy.html" className="text-gray-600 hover:text-indigo-600">Politique de confidentialité</a></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div className="mt-8 text-center text-sm text-gray-500" style={{ fontFamily: 'Montserrat, sans-serif' }}>
+                                © {new Date().getFullYear()} Nexcore Gen. Tous droits réservés.
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<Welcome />, document.getElementById('root'));
+    </script>
+</body>
+</html>
